@@ -1,7 +1,22 @@
 # Image requests for ChatGPT
 
-Generate each one in ChatGPT, then save it as a PNG in `concept/images/` under the
-name given. Requests 1 and 2 need `concept/blockout-front.png` attached.
+## How to run this
+
+This needs a Claude Code session running on the PC itself, with the Claude in Chrome
+extension connected and ChatGPT signed in. A cloud session cannot reach the browser.
+
+1. Open <https://chatgpt.com> in a new tab and start one new chat. If ChatGPT is not signed
+   in, stop and ask. Never sign in for the owner.
+2. Send request 1 with `concept/blockout-front.png` attached. Check the result: same layout,
+   empty number plate, no text or logos. If it is clearly off, ask for one correction.
+3. Do requests 2 to 6 the same way. Request 2 also needs `look-idle.png` attached.
+4. Save each image as a PNG in `concept/images/` under the name given, and check that none
+   are mixed up.
+5. Show all six to the owner. Once approved, commit to `main` and push. No pull request.
+
+Send ChatGPT only these prompts and pictures. Don't buy or upgrade anything, change
+settings, or open other chats. If a prompt is refused or an image limit is hit, stop and
+say which requests are left.
 
 Common rules: no text, no letters, no numbers, no logos, no watermark.
 
