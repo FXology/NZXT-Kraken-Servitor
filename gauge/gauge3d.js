@@ -6,6 +6,7 @@
 
 import * as THREE from 'three'
 import { buildSkull, studio } from './skull3d.js'
+import { drawDigits } from './digits.js'
 
 const { PI, min, max, sin, cos, hypot, sqrt } = Math
 const at = (x, y, z = 0) => new THREE.Vector3((x - 622) / 100, (627 - y) / 100, z / 100)
@@ -148,8 +149,13 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
     part(new THREE.PlaneGeometry(170, 92).translate(0, 981, 6), black)
 
     const [x0, y0] = move(-78, 942); const [x1, y1] = move(78, 1020)
-    const w = (x1 - x0) / 100; const h = (y1 - y0) / 100
-    const middle = at((x0 + x1) / 2, (y0 + y1) / 2)
+    // the glass on top, a dark display with the number below, a brass bar between them
+    const split = y1 - min((x1 - x0) * 0.84, (y1 - y0) * 0.62)
+    const w = (x1 - x0) / 100; const h = (split - y0) / 100
+    const middle = at((x0 + x1) / 2, (y0 + split) / 2)
+    const plain = [(x, y) => [nx + x * L.cap, split + y * L.cap], (x, y) => [cx + x, 926 + y]]
+    put(slab(box(0, 0, 84, 7, 3), 30, 5, 14), brass, ...plain, L.cap)
+    for (const x of [-68, 0, 68]) put(ball(x, 0, 48, 6, 0.8), brass, ...plain, L.cap)
     const fluid = new THREE.ShaderMaterial({
       uniforms: { level: { value: 0.4 }, color: { value: new THREE.Color(0x22ff1a) }, time: { value: 0 } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -164,22 +170,20 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
         }`
     })
     const liquid = add(new THREE.CylinderGeometry(w / 2, w / 2, h, 40, 1, true, -PI / 2, PI).scale(1, 1, 0.3), fluid); liquid.position.copy(middle).setZ(0.08 * L.cap); liquid.castShadow = false
-    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = Math.round(512 * h / w)
+    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = Math.round(512 * (y1 - split) / (x1 - x0))
     const face = new THREE.CanvasTexture(canvas); face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 8
-    const digits = add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: face, transparent: true, toneMapped: false })); digits.position.copy(middle).setZ(0.42 * L.cap); digits.castShadow = false
+    const digits = add(new THREE.PlaneGeometry(w, (y1 - split) / 100), new THREE.MeshBasicMaterial({ map: face, toneMapped: false })); digits.position.copy(at((x0 + x1) / 2, (split + y1) / 2)).setZ(0.2 * L.cap); digits.castShadow = false
     const pane = add(new THREE.CylinderGeometry(w / 2, w / 2, h, 40, 1, true, -PI / 2, PI).scale(1, 1, 0.34), new THREE.MeshPhysicalMaterial({ color: 0, roughness: 0.08, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 0.55 }))
     pane.position.copy(middle).setZ(0.12 * L.cap); pane.castShadow = false
-    const glow = new THREE.PointLight(0x22ff1a, 1.5, 5, 2); glow.position.copy(middle).add(new THREE.Vector3(0, -h * 0.2, 1.1)); group.add(glow)
+    const glow = new THREE.PointLight(0x22ff1a, 1.5, 5, 2); glow.position.copy(middle).add(new THREE.Vector3(0, -h * 0.3, 1.1)); group.add(glow)
     tubes[name] = {
       set (temp) {
         const [low, high] = RANGE[name]; const color = heatColor(name, temp); const value = Math.round(temp)
         fluid.uniforms.level.value = min(0.96, max(0.05, (temp - low) / (high - low))); fluid.uniforms.color.value.copy(color); glow.color.copy(color)
-        const c = canvas.getContext('2d'); const text = String(value)
-        c.clearRect(0, 0, 512, canvas.height)
-        let px = 480
-        do { c.font = `700 extra-condensed ${px -= 6}px Saira` } while (c.measureText(text.length < 2 ? '00' : text).width > 452 || px * 0.7 > canvas.height * 0.72)
-        c.textAlign = 'center'; c.fillStyle = '#fff6e4'; c.shadowColor = '#000'; c.shadowBlur = 34
-        for (let k = 0; k < 3; k++) c.fillText(text, 256, canvas.height * 0.92 - 8)
+        const c = canvas.getContext('2d')
+        const paint = white => `#${color.clone().lerp(new THREE.Color(1, 1, 1), white).getHexString()}`
+        c.fillStyle = '#020402'; c.fillRect(0, 0, 512, canvas.height)
+        drawDigits(c, String(value), 256, canvas.height * 0.52, 440, canvas.height * 0.84, { lit: paint(0.02), core: paint(0.3), off: paint(0) + '1c', glow: 30 })
         face.needsUpdate = true
       },
       fluid

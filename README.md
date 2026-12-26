@@ -32,6 +32,7 @@ There is nothing to build. Edit the files and reload.
 | `reactor.js` | Reactor, the 3D scene (three.js). Still a draft. |
 | `concept/` | Planning: bigger layouts with image requests, and the old reactor blockout |
 | `gauge/` | The skull screen: engine (`gauge.js`), picture layers, the script that cuts them, and a test page with a PC simulator |
+| `gauge/digits.js` | The numbers: a digital clock with blade-shaped segments |
 | `gauge/gauge3d.html` | A test of the whole gauge as a real 3D model, in bigger layouts (`?layout=B`, `C` or `D`). Not used on the cooler yet. |
 | `gauge/skull3d.html` | The 3D skull on its own |
 | `vendor/three/` | three.js 0.180.0, MIT license |

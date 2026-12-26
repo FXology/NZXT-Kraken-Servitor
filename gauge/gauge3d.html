@@ -5,7 +5,6 @@
 <title>Gauge, 3D test</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-@font-face{font-family:Saira;src:url(../fonts/saira.woff2) format('woff2');font-weight:100 900;font-stretch:50% 125%}
 body{margin:0;background:#000;display:grid;place-items:center;height:100vh}canvas{width:min(100vw,100vh);aspect-ratio:1;border-radius:50%}
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js" } }</script>
@@ -18,7 +17,6 @@ import * as THREE from 'three'
 import { buildGauge, studio } from './gauge3d.js'
 const ask = new URLSearchParams(location.search)
 const canvas = document.getElementById('view')
-await document.fonts.load('700 100px Saira')
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
 renderer.toneMapping = THREE.NeutralToneMapping
 renderer.shadowMap.enabled = true

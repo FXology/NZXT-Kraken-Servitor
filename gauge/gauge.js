@@ -1,6 +1,8 @@
 // The skull gauge: one picture cut into layers and brought to life.
 // Everything is in art pixels: the picture is 1254 wide, x to the right, y down.
 
+import { drawDigits } from './digits.js'
+
 const ART = 1254
 const VIEW = { x: 622, y: 627, size: 1240 }          // the round frame, filling the screen
 const BOX = [428, 48, 400, 390]                      // where skull.webp sits: x, y, w, h
@@ -213,7 +215,7 @@ function program (gl, vertex, fragment) {
   return { p, at: name => at[name] ??= gl.getUniformLocation(p, name) }
 }
 
-export async function createGauge (canvas, { art = new URL('art/', import.meta.url).href, font = 'Saira' } = {}) {
+export async function createGauge (canvas, { art = new URL('art/', import.meta.url).href } = {}) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' })
   if (!gl) throw new Error('This browser has no WebGL 2')
 
@@ -223,7 +225,6 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
     if (!answer.ok) throw new Error(`Missing picture: ${name}`)
     return createImageBitmap(await answer.blob(), { premultiplyAlpha: 'none' })
   }))
-  await document.fonts.load(`600 100px ${font}`).catch(() => {})
 
   const main = program(gl, VERTEX, FRAGMENT)
   const dots = program(gl, DOT_VERTEX, DOT_FRAGMENT)
@@ -273,25 +274,12 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
     const tall = 74 + GROW * options.big                     // window height in art pixels
     texts.forEach((text, i) => {
       const h = tubes[i].heat
-      const [green, yellow, red] = [[190, 255, 170], [255, 234, 125], [255, 120, 88]]      // the same steps as heatColor
+      const [green, yellow, red] = [[70, 255, 60], [255, 214, 30], [255, 62, 34]]      // the same steps as heatColor
       const [a, b, t] = h < 0.57 ? [green, yellow, smooth(0.26, 0.52, h)] : [yellow, red, smooth(0.62, 0.92, h)]
-      const rgb = a.map((v, n) => mix(v, b[n], t) | 0).join()
+      const rgb = a.map((v, n) => mix(v, b[n], t))
       pen.setTransform(2, 0, 0, 268 / tall, i * 312 + 156, 134)
-      const size = tall * 1.12
-      pen.textAlign = 'left'; pen.textBaseline = 'alphabetic'
-      pen.font = `600 ${size}px ${font}`
-      pen.fontStretch = options.big > 0.5 ? 'extra-condensed' : 'semi-condensed'
-      const wide = pen.measureText(text).width
-      const mark = text === '--' ? 0 : size * 0.2
-      const fit = min(1, 142 / (wide + mark))
-      pen.scale(fit, 1)
-      const x = -(wide + mark) / 2
-      const y = size * 0.35
-      pen.fillStyle = pen.shadowColor = `rgb(${rgb})`
-      pen.shadowBlur = 16
-      pen.fillText(text, x, y)
-      if (mark) { pen.shadowBlur = 0; pen.lineWidth = size * 0.045; pen.strokeStyle = `rgb(${rgb})`; pen.beginPath(); pen.arc(x + wide + mark * 0.62, y - size * 0.6, size * 0.075, 0, 7); pen.stroke() }
-      pen.shadowBlur = 0
+      const paint = change => `rgb(${rgb.map(v => change(v) | 0).join()})`
+      drawDigits(pen, text, 0, 0, 142, tall * 0.9, { lit: paint(v => v), core: paint(v => mix(v, 255, 0.5)), off: paint(v => v * 0.1), glow: 18 })
     })
     gl.activeTexture(gl.TEXTURE4)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paper)
