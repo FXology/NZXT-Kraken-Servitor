@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skull, 3D test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0;background:#060505;display:grid;place-items:center;height:100vh}canvas{width:min(100vw,100vh);aspect-ratio:1}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="3D skull turning slowly"></canvas>
+<script type="module">
+import * as THREE from 'three'
+import { buildSkull, studio } from './skull3d.js'
+const canvas = document.getElementById('view')
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+renderer.toneMapping = THREE.NeutralToneMapping
+renderer.shadowMap.enabled = true
+const skull = await buildSkull()
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x060505)
+scene.environment = studio(renderer)
+scene.environmentIntensity = 0.6
+const key = new THREE.DirectionalLight(0xfff6ea, 3.2)                   // same side as the light in the picture
+key.position.set(-0.9, 4.1, 5)
+key.castShadow = true
+key.shadow.mapSize.set(2048, 2048)
+Object.assign(key.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 1, far: 12 })
+Object.assign(key.shadow, { bias: -0.0006, normalBias: 0.05, radius: 5 })
+const cold = new THREE.DirectionalLight(0x9dbcff, 0.9); cold.position.set(4, 1.5, -2)
+const warm = new THREE.DirectionalLight(0xffc58a, 1.1); warm.position.set(-4, 0.5, -1.5)
+scene.add(skull.group, key, cold, warm)
+const camera = new THREE.PerspectiveCamera(3.03, 1, 60, 100)            // long lens, flat like the painting
+camera.position.set(0, 0.1, 80)
+window.view = (yaw, pitch = 0, size = 0) => {
+  const px = size || Math.min(1600, canvas.clientWidth * devicePixelRatio)
+  if (canvas.width !== px) renderer.setSize(px, px, false)
+  skull.group.rotation.set(pitch, yaw, 0)
+  renderer.render(scene, camera)
+}
+if (!location.hash) renderer.setAnimationLoop(t => view(Math.sin(t / 2600) * 0.9, Math.sin(t / 1900) * 0.08))
+document.title += ' ready'
+</script>
+</body>
+</html>

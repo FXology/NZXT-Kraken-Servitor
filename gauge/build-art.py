@@ -105,5 +105,34 @@ depth = np.clip(blur(depth * (1 - rigid) + 0.62 * rigid, 5), 0, 1)
 small = cv2.resize(crop(depth), (200, 195), interpolation=cv2.INTER_AREA)
 save('depth.webp', np.dstack([small * 255] * 3), lossless=True)
 
+# --- materials for the 3D skull: the painted light is taken out, so real lights can replace it
+f = bone.astype(np.float32) / 255
+lum = f @ np.array([0.3, 0.59, 0.11], np.float32)
+inside = blur(cut, 14) + 1e-3
+light = blur(lum * cut, 14) / inside
+eyes = step(76, 62, np.hypot(X - 727, Y - 270)) + step(46, 36, np.hypot(X - 538, Y - 270))
+blue = step(-0.04, 0.12, (f[..., 1] + f[..., 2]) / 2 - f[..., 0]) * (1 - np.clip(eyes, 0, 1))
+f = f * (1 - blue[..., None]) + (lum[..., None] * np.array([1.18, 0.98, 0.72], np.float32)) * blue[..., None]   # blue glow back to bone
+flat = f * (0.56 / np.maximum(light, 0.12))[..., None] ** 0.42          # keep some painted shadow: it is good shadow
+flat = np.where(eyes[..., None] > 0.5, bone / 255, flat)
+save('bone.webp', cv2.resize(np.dstack([crop(flat) * 255, crop(alpha * 255)]).clip(0, 255).astype(np.uint8), None, fx=2, fy=2, interpolation=cv2.INTER_LANCZOS4), quality=90, exact=True)
+
+
+def relief(height, strength):
+    gx, gy = cv2.Sobel(height, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(height, cv2.CV_32F, 0, 1, ksize=3)
+    return np.dstack([0.5 - gx * strength, 0.5 + gy * strength, np.ones_like(height)]) * 255
+
+
+detail = blur(lum, 0.8) - blur(lum, 5)
+save('bone-relief.webp', crop(relief(detail, 0.75)), quality=92)
+patch = flat[92:204, 572:700].astype(np.float32)                    # a clean piece of forehead, made to repeat
+patch = patch / cv2.GaussianBlur(patch, (0, 0), 22) * patch.mean((0, 1))
+ph, pw = patch.shape[:2]
+wx = np.abs(np.linspace(-1, 1, pw))[None, :, None] ** 3
+wy = np.abs(np.linspace(-1, 1, ph))[:, None, None] ** 3
+patch = patch * (1 - wx) + np.roll(patch, pw // 2, 1) * wx
+patch = patch * (1 - wy) + np.roll(patch, ph // 2, 0) * wy
+save('bone-tile.webp', cv2.resize(patch, (256, 224), interpolation=cv2.INTER_CUBIC) * 255, quality=90)
+
 if __name__ == '__main__':
     print({p.name: p.stat().st_size // 1024 for p in sorted(ART.iterdir())}, 'KB')

@@ -32,6 +32,7 @@ There is nothing to build. Edit the files and reload.
 | `reactor.js` | Reactor, the 3D scene (three.js). Still a draft. |
 | `concept/` | Reactor planning: greybox blockout and image requests |
 | `gauge/` | The skull screen: engine (`gauge.js`), picture layers, the script that cuts them, and a test page with a PC simulator |
+| `gauge/skull3d.html` | A test of the skull as a real 3D model (`gauge/skull3d.js`). Not used on the cooler. |
 | `vendor/three/` | three.js 0.180.0, MIT license |
 
 To try it on your own computer, run `python -m http.server` in this folder and open
