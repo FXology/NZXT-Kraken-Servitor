@@ -16,6 +16,14 @@ export const LAYOUTS = {
   C: { skull: 1.72, top: 78, cap: 1.3, gap: 266, y: 556, glass: 3.0, mask: [262, 520] },
   D: { skull: 1.3, top: 78, cap: 1.58, gap: 318, y: 404, glass: 2.75, mask: [240, 446] }
 }
+// Glowing green while cool, yellow when warm, red when hot. The second pair of numbers: getting warm, too hot.
+const RANGE = { liquid: [15, 65, 40, 56], gpu: [20, 95, 62, 86], cpu: [20, 100, 65, 92] }
+function heatColor (name, t) {
+  const [, , warm, hot] = RANGE[name]
+  const h = (t - warm) / (hot - warm)
+  const step = (a, b) => { const x = min(1, max(0, (h - a) / (b - a))); return x * x * (3 - 2 * x) }
+  return new THREE.Color(0.02, 1, 0.012).lerp(new THREE.Color(1, 0.62, 0.005), step(0, 0.36)).lerp(new THREE.Color(1, 0.018, 0.004), step(0.5, 0.9))
+}
 const TUBES = [['liquid', 368], ['gpu', 628], ['cpu', 888]]      // where the picture has them
 
 const NOISE = `
@@ -143,13 +151,14 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
     const w = (x1 - x0) / 100; const h = (y1 - y0) / 100
     const middle = at((x0 + x1) / 2, (y0 + y1) / 2)
     const fluid = new THREE.ShaderMaterial({
-      uniforms: { level: { value: 0.4 }, color: { value: new THREE.Color(0x1f6dff) }, time: { value: 0 } },
+      uniforms: { level: { value: 0.4 }, color: { value: new THREE.Color(0x22ff1a) }, time: { value: 0 } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec2 v; uniform float level, time; uniform vec3 color; ${NOISE}
         void main(){ float x = v.x * 2. - 1.; float top = level + .008 * sin(x * 5. + time * 2.) + .02 * x * x;
           float d = top - v.y; if (d < 0.) discard;
           float round_ = sqrt(max(0., 1. - x * x)); float cloud = noise(vec3(v * vec2(4., 7.) + vec2(0., -time * .15), time * .1));
-          vec3 c = color * (.25 + .75 * round_) * (.65 + .5 * cloud) * mix(1.25, .75, smoothstep(0., .5, d)) + (color * .5 + .35) * exp(-d * 60.);
+          float vein = 1. - abs(2. * noise(vec3(v * vec2(3., 3.) + cloud * 1.2 + vec2(0., -time * .3), 7. + time * .15)) - 1.);   // energy moving through it
+          vec3 c = color * (.2 + .6 * round_) * (.55 + .6 * cloud) + (color + .06) * (pow(vein, 8.) * .8 + .1) * (.9 + .1 * sin(time * 2.1)) + (color * .7 + .12) * exp(-d * 55.);
           gl_FragColor = vec4(c, 1.);
           #include <colorspace_fragment>
         }`
@@ -160,10 +169,11 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
     const digits = add(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: face, transparent: true, toneMapped: false })); digits.position.copy(middle).setZ(0.42 * L.cap); digits.castShadow = false
     const pane = add(new THREE.CylinderGeometry(w / 2, w / 2, h, 40, 1, true, -PI / 2, PI).scale(1, 1, 0.34), new THREE.MeshPhysicalMaterial({ color: 0, roughness: 0.08, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 0.55 }))
     pane.position.copy(middle).setZ(0.12 * L.cap); pane.castShadow = false
-    const glow = new THREE.PointLight(0x1f6dff, 0.5, 4, 2); glow.position.copy(middle).add(new THREE.Vector3(0, -h * 0.2, 1.1)); group.add(glow)
+    const glow = new THREE.PointLight(0x22ff1a, 1.5, 5, 2); glow.position.copy(middle).add(new THREE.Vector3(0, -h * 0.2, 1.1)); group.add(glow)
     tubes[name] = {
-      set (value, level, color) {
-        fluid.uniforms.level.value = level; fluid.uniforms.color.value.set(color); glow.color.set(color)
+      set (temp) {
+        const [low, high] = RANGE[name]; const color = heatColor(name, temp); const value = Math.round(temp)
+        fluid.uniforms.level.value = min(0.96, max(0.05, (temp - low) / (high - low))); fluid.uniforms.color.value.copy(color); glow.color.copy(color)
         const c = canvas.getContext('2d'); const text = String(value)
         c.clearRect(0, 0, 512, canvas.height)
         let px = 480

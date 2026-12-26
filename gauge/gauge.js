@@ -31,9 +31,8 @@ const spring = (s, to, k, c, dt) => { s.v += ((to - s.x) * k - s.v * c) * dt; s.
 const HEAD = `#version 300 es
 precision highp float;
 vec3 heatColor(float h){
-  vec3 c = mix(vec3(.10, .55, 1.), vec3(.08, .86, .62), smoothstep(.22, .4, h));    // through teal, never grey
-  c = mix(c, vec3(1., .62, .12), smoothstep(.4, .6, h));
-  return mix(c, vec3(1., .17, .05), smoothstep(.6, .95, h));
+  vec3 c = mix(vec3(.13, 1., .10), vec3(1., .84, .04), smoothstep(.26, .52, h));    // glowing green, then yellow
+  return mix(c, vec3(1., .12, .04), smoothstep(.62, .92, h));                       // then red
 }`
 
 const VERTEX = `#version 300 es
@@ -110,7 +109,7 @@ vec3 drawTubes(vec2 p, vec3 c){
     float dy = p.y - surface;
     float out_ = max(abs(p.x - CX[i]) - 51., max(${TOP}. - p.y, p.y - bottom));
     if (out_ > 0.) {                                   // light falling on the brass around it
-      c += c * tint * 2.4 * exp(-out_ / 15.) * smoothstep(-26., 20., dy) * step(p.y, 1050.) * mix(.5, 1., awake);
+      c += c * tint * (3.3 + .5 * sin(T * 2.1 + float(i) * 2.)) * exp(-out_ / 19.) * smoothstep(-26., 20., dy) * step(p.y, 1050.) * mix(.5, 1., awake);
       vec2 w = vec2((p.x - CX[i]) / 78., (p.y - (943. - s)) / (74. + s));
       if (abs(w.x) < 1. && w.y > 0. && w.y < 1.) {
         vec3 digits = texture(numbers, vec2((float(i) + w.x * .5 + .5) / 3., w.y)).rgb;
@@ -124,6 +123,8 @@ vec3 drawTubes(vec2 p, vec3 c){
       float n = noise(vec2(x * 2.2 + float(i) * 9., p.y * .022 + T * speed[i])) * .65 + noise(vec2(x * 5., p.y * .06 + T * speed[i] * 1.7)) * .35;
       vec3 body = tint * (.28 + .75 * n * n + .25 * tube[i].w) * (.3 + .85 * round_);
       body += tint * .55 * exp(-max(dy, 0.) / 16.);
+      float vein = 1. - abs(2. * noise(vec2(x * 1.7 + n * 1.6 + float(i) * 5., p.y * .013 + T * speed[i] * .8)) - 1.);   // energy moving through it
+      body += mix(tint, vec3(1.), .35) * (pow(vein, 9.) * .75 + .12) * (.35 + .65 * round_) * (1. + .12 * sin(T * 2.1 + float(i) * 2.));
       g = mix(body * mix(.6, 1., awake), mix(tint, vec3(1.), .55), (1. - smoothstep(3.5, 5., abs(dy) / max(round_, .05))) * .75);
     }
     float mark = (bottom - p.y) / (bottom - ${TOP}.) * 10.;
@@ -272,8 +273,8 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
     const tall = 74 + GROW * options.big                     // window height in art pixels
     texts.forEach((text, i) => {
       const h = tubes[i].heat
-      const [blue, teal, amber, red] = [[150, 214, 255], [130, 245, 205], [255, 205, 120], [255, 120, 88]]
-      const [a, b, t] = h < 0.4 ? [blue, teal, smooth(0.22, 0.4, h)] : h < 0.6 ? [teal, amber, smooth(0.4, 0.6, h)] : [amber, red, smooth(0.6, 0.95, h)]
+      const [green, yellow, red] = [[190, 255, 170], [255, 234, 125], [255, 120, 88]]      // the same steps as heatColor
+      const [a, b, t] = h < 0.57 ? [green, yellow, smooth(0.26, 0.52, h)] : [yellow, red, smooth(0.62, 0.92, h)]
       const rgb = a.map((v, n) => mix(v, b[n], t) | 0).join()
       pen.setTransform(2, 0, 0, 268 / tall, i * 312 + 156, 134)
       const size = tall * 1.12
