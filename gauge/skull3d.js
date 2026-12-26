@@ -228,7 +228,7 @@ export async function buildSkull ({ art = new URL('art/', import.meta.url).href,
 
   // --- the small eye deep in the other socket
   const [ex, ey] = EYE
-  add(place(spin([[0.66, 0.3], [0.56, 0.56], [0.46, 0.62], [0.4, 0.66], [0.36, 0.64], [0.34, 0.56], [0.25, 0.56], [0.24, 0.68], [0.21, 0.72], [0.15, 0.72], [0.13, 0.66]]), ex, ey, 0), dark)
+  add(place(spin([[0.47, 0.42], [0.49, 0.58], [0.45, 0.62], [0.4, 0.66], [0.36, 0.64], [0.34, 0.56], [0.25, 0.56], [0.24, 0.68], [0.21, 0.72], [0.15, 0.72], [0.13, 0.66]]), ex, ey, 0), dark)
   add(place(new THREE.TorusGeometry(0.36, 0.014, 8, 60), ex, ey, 0.655), steel)
   add(place(new THREE.TorusGeometry(0.17, 0.014, 8, 60), ex, ey, 0.73), brass)
   for (let i = 0; i < 6; i++) add(place(new THREE.CylinderGeometry(0.022, 0.026, 0.05, 6).rotateX(PI / 2).translate(0.3, 0, 0).rotateZ(i * PI / 3 + 0.3), ex, ey, 0.6), brass)

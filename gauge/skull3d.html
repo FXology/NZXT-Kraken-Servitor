@@ -36,6 +36,7 @@ window.view = (yaw, pitch = 0, size = 0) => {
   const px = size || Math.min(1600, canvas.clientWidth * devicePixelRatio)
   if (canvas.width !== px) renderer.setSize(px, px, false)
   skull.group.rotation.set(pitch, yaw, 0)
+  skull.group.position.x = Math.sin(yaw) * 0.42                         // turn around the neck, not the face
   renderer.render(scene, camera)
 }
 if (!location.hash) renderer.setAnimationLoop(t => view(Math.sin(t / 2600) * 0.9, Math.sin(t / 1900) * 0.08))
