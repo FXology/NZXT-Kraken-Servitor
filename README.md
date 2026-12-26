@@ -7,6 +7,9 @@ it falls asleep.
 
 ![The skull gauge: idle, gaming and overheating](preview.png)
 
+There is also a **Servo skull**: it hovers in front of a rusted steel wall, projects the
+temperatures as a hologram, and panics when something overheats. Pick it in the settings.
+
 Simpler animations (Corona, Coolant and Vortex) are in the settings too, with your own
 picture, GIF or logo behind the numbers if you want one.
 

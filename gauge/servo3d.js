@@ -319,12 +319,12 @@ export async function createServo (canvas, { art = new URL('art/', import.meta.u
     wait(4.6, () => { me.lidWant = 0; me.powerWant = me.holoWant = 1; me.nod = me.lift = me.lean = 0; jolt(1); me.startle = 1; steam(-1, 0.2); steam(1, 0.2); look(0, 0); say('Catching itself'); wait(0.4, blink); wait(0.75, blink) })
   }
   function rage () {                                               // something is too hot
-    me.angry = true; later = []; me.busy = 2.2; me.small = 1; me.slideWant = 0; me.wideWant = 1; say('Overheating')
+    me.angry = true; later = []; me.busy = 2; me.next = 0; me.small = 1; me.slideWant = 0; me.wideWant = 1; say('Overheating')
     blink(0.24); jolt(1.1); me.lean = 0; me.lift = 0.05; me.powerWant = me.holoWant = 1; me.glitch = 1
     wait(0.2, () => { me.startle = 1.4; me.near = 1; me.nod = 0.1; me.turn = 0; me.wantX = 0; me.wantY = 0.1; me.lidWant = 0.2; steam(-1, 1); steam(1, 1); sparks(world(0, 2.2, -1), 26); for (let i = 0; i < 4; i++) wait(i * 0.13, () => sparkCable(8)) })
   }
   function calm () {                                               // cool again: shut down, breathe out, restart
-    me.angry = false; later = []; me.busy = 3.6; say('Cooling down, restarting')
+    me.angry = false; later = []; me.busy = 3.6; me.next = 0.4; say('Cooling down, restarting')
     me.near = 0; me.nod = 0.3; me.lift = -0.3; me.powerWant = 0; me.lidWant = 1; me.wantX = 0; me.wantY = 0.4; me.turn = 0; me.glitch = 0.8; redraw(1.7)
     for (let i = 0; i < 3; i++) wait(0.2 + i * 0.35, () => { steam(-1, 0.55 - i * 0.15); steam(1, 0.55 - i * 0.15) })
     ;[[1.5, 0.6], [1.58, 0.05], [1.75, 0.8], [1.83, 0.1], [2, 1]].forEach(([t, p]) => wait(t, () => { me.powerWant = p; me.power.x = p }))
