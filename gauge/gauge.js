@@ -19,7 +19,7 @@ const GAUGES = {                                     // temperature: empty tube,
 }
 const NAMES = Object.keys(GAUGES)
 
-const { min, max, abs, sin, exp, hypot, random, PI } = Math
+const { min, max, abs, sin, exp, random, PI } = Math
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v))
 const mix = (a, b, t) => a + (b - a) * t
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
@@ -263,7 +263,7 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
   const pen = paper.getContext('2d')
   let written = ''
   function write () {
-    const texts = tubes.map(t => t.temp == null ? '--' : String(Math.round(t.shown)))
+    const texts = tubes.map(t => t.temp == null ? '--' : String(Math.round(options.fahrenheit ? t.shown * 1.8 + 32 : t.shown)))
     const key = texts.join() + options.big.toFixed(3) + tubes.map(t => (t.heat * 40 | 0)).join()
     if (key === written) return
     written = key
@@ -297,12 +297,12 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
   }
 
   // ---- what it knows, and how it feels
-  const options = { readable: true, big: 1, still: false }
+  const options = { readable: true, big: 1, still: false, fahrenheit: false }
   const tubes = NAMES.map((name, i) => ({ name, x: TUBES[i], temp: null, load: 0, shown: null, heat: 0, level: S(0), tilt: S(), ripple: 0, due: 0, was: null }))
   const me = {
     mood: 'Waking up', sticky: 0, awake: 1, asleep: false, quiet: 0, startle: 0, heat: 0, load: 0,
-    gx: S(), gy: S(), wantX: 0, wantY: 0, yaw: S(), pitch: S(), roll: S(), tilt: 0, x: S(), y: S(),
-    lid: S(1), lidWant: 1, blink: 0, nextBlink: 2, next: 1, attention: 0, flash: 0, stats: false, angry: false, red: 0
+    gx: S(), gy: S(), wantX: 0, wantY: 0, yaw: S(), pitch: S(), roll: S(), x: S(), y: S(),
+    lid: S(1), lidWant: 1, blink: 0, nextBlink: 2, next: 1, flash: 0, stats: false, angry: false, red: 0
   }
   const pool = []
   const later = []
@@ -340,7 +340,7 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
   }
   function sleep () {
     if (me.asleep) return
-    me.asleep = true; me.attention = 0; me.tilt = pick([-1, 1]) * 0.05; look(0, 0.7)
+    me.asleep = true; look(0, 0.7)
     say('Shutting its eye', 2)
   }
 
@@ -354,14 +354,12 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
       say(pick(['Overheating, venting steam', 'Glaring', `${hottest.name === 'liquid' ? 'Liquid' : hottest.name.toUpperCase()} is too hot`])); return
     }
     me.lidWant = 1
-    if (me.attention > 0) return
     const roll = random()
-    me.tilt = random() < 0.35 ? rnd(-0.07, 0.07) : me.tilt * 0.4
     if (roll < 0.3) { look(rnd(-0.12, 0.12), rnd(-0.1, 0.15)); say('Looking at you') }
     else if (roll < 0.62) { const i = random() * 3 | 0; lookAtTube(i); say(`Checking the ${['liquid', 'GPU', 'CPU'][i]}`) }
     else if (roll < 0.76) { look(pick([-1, 1]), rnd(-0.6, 0.1)); say('Glancing around') }
     else if (roll < 0.88) { me.lidWant = 0.55; wait(0.8, () => { me.lidWant = 1 }); say('Focusing') }
-    else { steam(-1, 0.1); steam(1, 0.1); me.pitch.v += 0.3; say('Sighing') }
+    else { steam(-1, 0.1); steam(1, 0.1); say('Sighing') }
   }
 
   const fill = t => clamp((t.shown - GAUGES[t.name][0]) / (GAUGES[t.name][1] - GAUGES[t.name][0]), 0.03, 1)
@@ -396,11 +394,11 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
       t.shown += (t.temp - t.shown) * min(1, dt * 2.5)
       heat = max(heat, warmth(t))
       spring(t.level, fill(t), 14, 2.6, dt)
-      spring(t.tilt, -me.x.v * 0.004, 60, 2.2, dt)
+      spring(t.tilt, 0, 60, 2.2, dt)
       t.ripple = max(0.05 + 0.5 * smooth(0.7, 1, t.heat), t.ripple * exp(-dt * 1.6))
       t.due -= dt * (0.25 + 5 * t.load * t.load + 16 * smooth(0.75, 1, t.heat)) * mix(0.3, 1, me.awake)
       while (t.due <= 0) { bubble(t); t.due += rnd(0.5, 1.5) }
-      if (t.was != null && abs(t.temp - t.was) > 7) { if (me.attention <= 0 && !me.asleep) { lookAtTube(i); me.next = 2; say(`Watching the ${['liquid', 'GPU', 'CPU'][i]} ${t.temp > t.was ? 'rise' : 'fall'}`) } t.was = t.temp }
+      if (t.was != null && abs(t.temp - t.was) > 7) { if (!me.asleep) { lookAtTube(i); me.next = 2; say(`Watching the ${['liquid', 'GPU', 'CPU'][i]} ${t.temp > t.was ? 'rise' : 'fall'}`) } t.was = t.temp }
     })
     me.heat += (heat - me.heat) * min(1, dt * 2)
     if (me.heat > (me.angry ? 0.5 : 0.7) !== me.angry) { me.angry = !me.angry; if (!me.asleep) me.blink = 0.3 }   // changes colour behind a blink
@@ -410,23 +408,23 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
     flow += dt * (0.8 + 7 * me.load)
 
     // awake, bored, asleep
-    me.quiet = load < 0.07 && me.attention <= 0 ? me.quiet + dt : 0
+    me.quiet = load < 0.07 ? me.quiet + dt : 0
     if (me.quiet > 45) sleep()
     if (me.asleep && load > 0.2) wake('Woken by work')
     me.awake += ((me.asleep ? 0 : 1) - me.awake) * min(1, dt * (me.asleep ? 1.2 : 5))
-    me.startle *= exp(-dt * 1.6); me.flash *= exp(-dt * 3.5); me.attention -= dt
+    me.startle *= exp(-dt * 1.6); me.flash *= exp(-dt * 3.5)
     if ((me.next -= dt) <= 0) decide()
     if ((me.nextBlink -= dt) <= 0 && !me.asleep) { blink(); if (random() < 0.25) wait(0.28, blink); me.nextBlink = rnd(2, 6.5) }
     me.blink -= dt
 
-    // the eyes jump first, the head follows
+    // the skull is bolted down: the eyes do the looking, the bone only strains a little after them
     const up = me.awake
     spring(me.gx, me.wantX * up, 260, 24, dt); spring(me.gy, me.wantY, 260, 24, dt)
-    spring(me.yaw, me.gx.x * 0.23 * up + 0.014 * sin(time * 0.7), 22, 6, dt)
-    spring(me.pitch, me.gy.x * 0.12 * up + (1 - up) * 0.1 + 0.008 * sin(time * 0.9), 22, 6, dt)
-    spring(me.roll, me.tilt + 0.006 * sin(time * 0.53), 20, 5, dt)
-    spring(me.x, me.gx.x * 3 * up, 60, 7, dt); spring(me.y, 1.6 * sin(time * mix(1, 1.6, up)) + (1 - up) * 7, 60, 7, dt)
-    if (me.heat > 0.7) { const p = (me.heat - 0.7) * 3.3; me.x.v += rnd(-1, 1) * p * 60; me.y.v += rnd(-1, 1) * p * 45; me.roll.v += rnd(-1, 1) * p * 0.35 }
+    spring(me.yaw, me.gx.x * 0.055 * up + 0.003 * sin(time * 0.7), 40, 11, dt)
+    spring(me.pitch, me.gy.x * 0.03 * up + (1 - up) * 0.025 + 0.002 * sin(time * 0.9), 40, 11, dt)
+    spring(me.roll, 0.0015 * sin(time * 0.53), 90, 16, dt)
+    spring(me.x, 0, 220, 20, dt); spring(me.y, 0.4 * sin(time * 1.4) * up + (1 - up) * 0.8, 220, 20, dt)
+    if (me.heat > 0.7) { const p = (me.heat - 0.7) * 3.3; me.x.v += rnd(-1, 1) * p * 9; me.y.v += rnd(-1, 1) * p * 7 }   // a faint rattle
     spring(me.lid, me.blink > 0 ? 0 : me.asleep ? (1 - up) * -0.05 : min(1.05, me.lidWant + me.startle * 0.3), me.blink > 0 ? 1600 : 420, me.blink > 0 ? 80 : 34, dt)
 
     // bubbles, steam, sparks
@@ -465,7 +463,7 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
       }
       const jump = max(tubes[1].load, tubes[2].load) - before
       if (me.stats && jump > 0.3) {
-        wake('Woken by work'); me.startle = 1; me.flash = 1; me.attention = 0
+        wake('Woken by work'); me.startle = 1; me.flash = 1
         const t = tubes[2].load > tubes[1].load ? 2 : 1
         lookAtTube(t); me.next = 2; slosh(tubes[t], 1.2)
         for (let i = 0; i < 3; i++) wait(i * rnd(0.05, 0.25), () => sparks(...pick(JOINTS), 16))
@@ -473,22 +471,6 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
       }
       me.stats = true
     },
-    /** Follow a point on the screen, x and y from -1 to 1. */
-    look (x, y) { wake('Waking up'); look(x * 1.15, (y + 0.55) * 1.1); me.attention = 3.5; if (me.heat < 0.7) say('Watching you', 0.3) },
-    poke (x, y) {
-      wake('Startled awake')
-      const ax = VIEW.x + x * VIEW.size / 2, ay = VIEW.y + y * VIEW.size / 2
-      const t = tubes.find(t => abs(ax - t.x) < 75 && ay > TOP - 90 && ay < 1050)
-      if (hypot((ax - 628) / 175, (ay - 245) / 175) < 1) {
-        const side = ax < 628 ? 1 : -1
-        me.x.v += side * 190; me.y.v += (ay < 250 ? 1 : -1) * 120; me.roll.v += side * 1.6; me.yaw.v += side * 1.5
-        me.startle = 1; me.flash = 0.8
-        if (hypot(ax - LENS[0], ay - LENS[1]) < 62) { me.blink = 0.7; say('Ouch, that was the lens', 2, true) } else { blink(); wait(0.3, blink); say(pick(['Hey!', 'Knocked', 'Rude']), 1.5, true) }
-        steam(side, 0.4)
-      } else if (t) { slosh(t, 1.3, ax < t.x ? 1 : -1); lookAtTube(tubes.indexOf(t)); me.attention = 1.5; say('Its fluids are sloshing', 1.5, true) }
-      else { sparks(ax, ay, 22); look(x * 1.2, (y + 0.5) * 1.1); me.startle = 0.7; me.flash = 0.5; me.attention = 1.5; blink(); say('What was that?', 1.5, true) }
-    },
-    key () { wake('Woken by typing'); const t = pick(tubes); bubble(t, 1.2); t.ripple = min(1.2, t.ripple + 0.25); me.pitch.v += 0.12; me.flash = max(me.flash, 0.25); me.attention = max(me.attention, 1); if (me.heat < 0.7) say('Listening to your keys', 0.6, true) },
     sleep,
 
     draw (dt, size) {

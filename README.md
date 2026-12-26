@@ -1,10 +1,14 @@
 # Kraken screen
 
-A custom web integration for the NZXT Kraken Elite LCD. It shows live PC stats over
-an animation that changes color and speeds up as the PC heats up, with your own
-picture, GIF or logo if you want one.
+A custom web integration for the NZXT Kraken Elite LCD. A servitor skull watches over
+three glass tubes that fill with your CPU, GPU and liquid temperature. When things run
+hot, the liquid boils red, the pipes glow and the skull vents steam. When the PC is idle,
+it falls asleep.
 
-![Corona, Coolant and Vortex](preview.png)
+![The skull gauge: idle, gaming and overheating](preview.png)
+
+Simpler animations (Corona, Coolant and Vortex) are in the settings too, with your own
+picture, GIF or logo behind the numbers if you want one.
 
 ## Put it on the cooler
 
@@ -27,7 +31,7 @@ There is nothing to build. Edit the files and reload.
 | `index.html` | The page and the settings form |
 | `reactor.js` | Reactor, the 3D scene (three.js). Still a draft. |
 | `concept/` | Reactor planning: greybox blockout and image requests |
-| `gauge/` | Skull gauge, the new design: test page, engine (`gauge.js`), picture layers, and the script that cuts them |
+| `gauge/` | The skull screen: engine (`gauge.js`), picture layers, the script that cuts them, and a test page with a PC simulator |
 | `vendor/three/` | three.js 0.180.0, MIT license |
 
 To try it on your own computer, run `python -m http.server` in this folder and open

@@ -10,7 +10,7 @@
 
   const KEY = 'kraken-screen'
   const DEFAULTS = {
-    effect: 'corona', source: 'hottest',
+    effect: 'gauge', digits: 'large', source: 'hottest',
     cool: '#2f86ff', hot: '#ff3a12', coolAt: 40, hotAt: 85,
     big: 'cpuTemp', left: 'gpuTemp', right: 'liquid', unit: 'C',
     place: 'background', zoom: 1, dim: 0.35, x: 0, y: 0, picture: 0,
@@ -76,7 +76,7 @@
   function placePicture () {
     const asLogo = cfg.place === 'logo'
     for (const [el, on] of [[$('picture'), !asLogo], [$('logo'), asLogo]]) {
-      const show = on && !!pictureUrl && shownEffect() !== 'reactor' // that scene fills the screen
+      const show = on && !!pictureUrl && !isScene(shownEffect()) // a scene fills the screen
       el.hidden = !show
       if (!show) el.removeAttribute('src')
       else if (el.src !== pictureUrl) el.src = pictureUrl
@@ -150,26 +150,35 @@
       el.querySelector('b').textContent = slot.text
       el.querySelector('i').textContent = slot.unit
     }
-    // The reactor draws its numbers on a plate inside the 3D scene.
-    if (reactor) reactor.setReadout({ ...slots, notice: $('notice').hidden ? '' : $('notice').textContent })
+    // Scenes draw the numbers themselves.
+    const { gauge, reactor } = scenes
+    reactor.live?.setReadout({ ...slots, notice: $('notice').hidden ? '' : $('notice').textContent })
+    if (gauge.live) {
+      Object.assign(gauge.live.options, { readable: cfg.digits !== 'original', fahrenheit: cfg.unit === 'F' })
+      gauge.live.set({
+        cpu: { temp: stats.cpuTemp, load: stats.cpuLoad / 100 },
+        gpu: { temp: stats.gpuTemp, load: stats.gpuLoad / 100 },
+        liquid: { temp: stats.liquid }
+      })
+    }
   }
 
-  // The 3D scene loads only if it is used. If it can't start, Corona takes its place.
-  let reactor = null
-  let reactorState = 'idle'
-  async function loadReactor () {
-    if (reactorState !== 'idle') return
-    reactorState = 'loading'
+  // Full-screen scenes load only if they are used. If one can't start, Corona takes its place.
+  const scenes = {
+    gauge: { canvas: $('gauge'), start: async canvas => (await import('./gauge/gauge.js')).createGauge(canvas) },
+    reactor: { canvas: $('scene'), start: async canvas => (await import('./reactor.js')).createReactor(canvas) }
+  }
+  const isScene = effect => effect in scenes
+  async function loadScene (scene) {
+    if (scene.state) return
+    scene.state = 'loading'
     try {
-      const [{ createReactor }] = await Promise.all([
-        import('./reactor.js'),
-        document.fonts.load('700 100px Saira').catch(() => {})
-      ])
-      reactor = createReactor($('scene'))
-      reactorState = 'ready'
+      await document.fonts.load('700 100px Saira').catch(() => {})
+      scene.live = await scene.start(scene.canvas)
+      scene.state = 'ready'
     } catch (e) {
       console.error(e)
-      reactorState = 'failed'
+      scene.state = 'failed'
     }
     applySettings()
   }
@@ -280,29 +289,30 @@
     const tint = blend(cfg.cool, cfg.hot, now.heat)
     const effect = shownEffect()
     face.style.setProperty('--tint', css(tint))
-    if (!isLcd) paintStage(tint)
+    if (!isLcd) paintStage(effect === 'gauge' ? blend(DEFAULTS.cool, DEFAULTS.cool, 0) : tint)
 
     const full = (isLcd && cam && cam.width) || face.clientWidth * devicePixelRatio
     const size = Math.round(Math.min(full, 960) * quality)
-    if (effect === 'reactor') {
-      if (reactor) reactor.draw({ size, dt, heat: now.heat, load: now.load, cool: blend(cfg.cool, cfg.hot, 0), hot: blend(cfg.cool, cfg.hot, 1) })
+    if (effect === 'gauge') scenes.gauge.live?.draw(dt, size)
+    else if (effect === 'reactor') {
+      scenes.reactor.live?.draw({ size, dt, heat: now.heat, load: now.load, cool: blend(cfg.cool, cfg.hot, 0), hot: blend(cfg.cool, cfg.hot, 1) })
     } else if (effects && effect !== 'none') {
       effects.draw({ size, tint, effect, ...now })
     }
   }
 
-  const shownEffect = () => cfg.effect === 'reactor' && reactorState === 'failed' ? 'corona' : cfg.effect
+  const shownEffect = () => scenes[cfg.effect]?.state === 'failed' ? 'corona' : cfg.effect
 
   function applySettings () {
     const effect = shownEffect()
-    const inScene = effect === 'reactor'
-    if (inScene) loadReactor()
+    const inScene = isScene(effect)
+    if (inScene) loadScene(scenes[effect])
     refreshPicture()
     placePicture()
     canvas.hidden = effect === 'none' || inScene || !effects
-    $('scene').hidden = !inScene
+    for (const name in scenes) scenes[name].canvas.hidden = name !== effect
     face.classList.toggle('in-scene', inScene)
-    face.classList.toggle('over-picture', !!pictureUrl && cfg.place === 'background')
+    face.classList.toggle('over-picture', !inScene && !!pictureUrl && cfg.place === 'background')
     face.classList.toggle('with-logo', !!pictureUrl && cfg.place === 'logo')
     showStats()
     if (!isLcd) fillForm()
@@ -331,8 +341,11 @@
     $('picture-options').hidden = !cfg.picture
     $('dim-row').hidden = cfg.place === 'logo'
     $('drop-text').textContent = cfg.picture ? 'Choose a different picture' : 'Choose an image, GIF or logo, or drop one here'
-    $('picture-section').hidden = shownEffect() === 'reactor'
-    face.classList.toggle('movable', !!cfg.picture && shownEffect() !== 'reactor')
+    const effect = shownEffect()
+    $('digits-row').hidden = effect !== 'gauge'
+    $('colors').hidden = $('slots').hidden = effect === 'gauge' // its tubes and colors are fixed
+    $('picture-section').hidden = isScene(effect)
+    face.classList.toggle('movable', !!cfg.picture && !isScene(effect))
   }
 
   async function usePicture (file) {

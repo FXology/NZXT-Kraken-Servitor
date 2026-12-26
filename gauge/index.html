@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Skull gauge</title>
-<meta name="claude:search" content="A living skull gauge for a round PC cooler screen, in aged brass, bone and royal blue. Three glass tubes show CPU, GPU and liquid temperature with sloshing, bubbling liquid. The skull looks around, blinks, dozes off and turns red when things run hot. Drag sliders to change the temperatures, poke the skull or shake the tubes. A steampunk virtual pet and hardware monitor.">
+<meta name="claude:search" content="A living skull gauge for a round PC cooler screen, in aged brass, bone and royal blue. Three glass tubes show CPU, GPU and liquid temperature with sloshing, bubbling liquid. The skull looks around, blinks, dozes off and turns red when things run hot. Drag sliders or press a scenario to change the made-up PC readings. A steampunk hardware monitor.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 @font-face{font-family:Saira;src:url(../fonts/saira.woff2) format('woff2');font-weight:100 900;font-stretch:50% 125%}
@@ -12,7 +12,7 @@
 body{margin:0;min-height:100vh;background:#15309c;color:#fff4dc;font:500 16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1180px;min-height:100vh;margin:auto;padding:24px 20px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:20px 48px;align-items:center}
 #stage{width:min(100%,calc(100vh - 96px),680px);margin:auto;text-align:center}
-#stage canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%;background:#000;box-shadow:0 0 0 10px #0b1a5c,0 24px 60px #060f3a;touch-action:pan-y;cursor:pointer}
+#stage canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%;background:#000;box-shadow:0 0 0 10px #0b1a5c,0 24px 60px #060f3a}
 #mood{margin:22px 0 0;font-size:19px;font-weight:600;min-height:1.5em}
 h1{margin:0 0 4px;font-size:42px;line-height:1.05;font-weight:700;font-stretch:88%}
 p{margin:0 0 18px}
@@ -36,7 +36,7 @@ figcaption{flex:1;font-size:15px}
   <div id="stage"><canvas id="screen" width="640" height="640" role="img" aria-label="Skull gauge with three temperature tubes"></canvas><p id="mood" role="status" aria-live="off">Loading</p></div>
   <section>
     <h1>Skull gauge</h1>
-    <p>Move the mouse and it watches you. Click the skull or a tube, or type something.</p>
+    <p>It reacts to the PC only, like on the real cooler. Change the readings to see it.</p>
     <label for="cpu">CPU <input id="cpu" type="range" min="25" max="100" value="44"><output for="cpu"></output></label>
     <label for="gpu">GPU <input id="gpu" type="range" min="25" max="95" value="41"><output for="gpu"></output></label>
     <label for="liquid">Liquid <input id="liquid" type="range" min="18" max="65" value="31"><output for="liquid"></output></label>
@@ -70,13 +70,6 @@ $('hot').onclick = () => play([[0, { load: 100, cpu: 97, gpu: 89, liquid: 56 }]]
 $('away').onclick = () => { play([[0, { load: 1, cpu: 38, gpu: 36, liquid: 29 }]]); setTimeout(() => gauge?.sleep(), 1200) }
 $('readable').onchange = e => { if (gauge) gauge.options.readable = e.target.checked }
 $('motion').checked = !matchMedia('(prefers-reduced-motion: reduce)').matches
-
-const point = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, (e.clientY - b.top) / b.height * 2 - 1] }
-let down = null
-addEventListener('pointermove', e => { if (gauge && e.pointerType !== 'touch' && !e.target.closest('section')) { const [x, y] = point(e); gauge.look(x, y) } })
-canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY] })
-canvas.addEventListener('pointerup', e => { if (gauge && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 12) gauge.poke(...point(e)); down = null })
-addEventListener('keydown', e => { if (gauge && !e.repeat && !e.ctrlKey && !e.metaKey && (e.key.length === 1 || e.key === 'Enter') && !e.target.closest('input,button')) { gauge.key(); if (e.key === ' ') e.preventDefault() } })
 
 // once a second, like the real cooler
 setInterval(() => {
