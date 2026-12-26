@@ -1,0 +1,115 @@
+@font-face {
+  font-family: Saira;
+  src: url(fonts/saira.woff2) format('woff2');
+  font-weight: 100 900;
+  font-stretch: 50% 125%;
+}
+
+:root { color-scheme: light dark; --bg: #fff; --ink: #111; --soft: #5c5c5c; --line: #d3d3d3; --field: #f1f1f1 }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161616; --ink: #f4f4f4; --soft: #a9a9a9; --line: #3d3d3d; --field: #262626 }
+}
+
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html, body { height: 100%; margin: 0 }
+body { background: var(--bg); color: var(--ink); font: 500 16px/1.5 Saira, system-ui, sans-serif }
+
+/* ------------------------------------------------ the screen itself
+   --u is 1% of the screen's width, so it looks the same at any size. */
+
+.face { position: relative; aspect-ratio: 1; overflow: hidden; background: #000; color: #fff; border-radius: 50%; user-select: none }
+.face.square { border-radius: 0 }
+.face canvas, #picture { position: absolute; inset: 0; width: 100%; height: 100% }
+#picture { object-fit: cover; pointer-events: none }
+.over-picture canvas { mix-blend-mode: screen }
+.no-webgl::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 calc(var(--u) * 14) calc(var(--u) * 3) var(--tint) }
+
+.read {
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-shadow: 0 0 calc(var(--u) * 2.5) rgb(0 0 0 / .75); pointer-events: none; line-height: 1;
+}
+.name { display: block; font-size: calc(var(--u) * 5); font-weight: 600; opacity: .8 }
+.value { display: inline-flex; align-items: flex-start; font-variant-numeric: tabular-nums }
+.value b { font-weight: 600 }
+.value i { font-style: normal; font-weight: 600; opacity: .8 }
+.big { text-align: center }
+.big .name { font-size: calc(var(--u) * 6.4) }
+.big .value { position: relative; font-size: calc(var(--u) * 33); line-height: .86; letter-spacing: -.03em; font-stretch: 88% }
+.big i { position: absolute; left: 100%; top: 0; font-size: .5em; line-height: 1; letter-spacing: 0 }
+.pair { display: flex; gap: calc(var(--u) * 7); margin-top: calc(var(--u) * 3) }
+.pair > div { text-align: center }
+.pair .value { font-size: calc(var(--u) * 11) }
+.pair .value i { font-size: .6em; line-height: 1.25 }
+#logo { object-fit: contain; margin-bottom: calc(var(--u) * 1.5) }
+.with-logo .big .value { font-size: calc(var(--u) * 25) }
+.with-logo .big .name { font-size: calc(var(--u) * 5) }
+.with-logo .pair { margin-top: calc(var(--u) * 2) }
+.with-logo .pair .value { font-size: calc(var(--u) * 9.5) }
+#notice { margin: calc(var(--u) * 3) 0 0; font-size: calc(var(--u) * 4.4) }
+
+.lcd, .lcd body { background: #000; overflow: hidden; cursor: none }
+.lcd .setup-only { display: none }
+.lcd .stage, .lcd .pump { display: contents }
+.lcd .face { width: 100vmin; height: 100vmin; margin: auto }
+
+/* ------------------------------------------------ settings window */
+
+.setup body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(340px, 460px) }
+.stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 28px }
+.setup .pump {
+  width: min(100%, 62vh, 540px); padding: 4.5%; border-radius: 50%;
+  background: linear-gradient(160deg, #3c3c3c, #0c0c0c 60%);
+  box-shadow: inset 0 0 0 2px #000, 18px 26px 0 rgb(0 0 0 / .2);
+}
+.movable { cursor: grab; touch-action: none }
+.movable:active { cursor: grabbing }
+
+.sim { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; width: min(100%, 460px) }
+.sim label { width: 100%; text-align: center; font-weight: 700 }
+.sim input { flex: 1 1 140px; accent-color: currentColor }
+.sim p { width: 100%; margin: 0; text-align: center; font-size: 14px }
+
+.panel { overflow-y: auto; padding: 28px clamp(16px, 3vw, 36px) 40px }
+h1 { margin: 0 0 20px; font-size: 36px; line-height: 1.05; font-weight: 800; font-stretch: 88% }
+fieldset { margin: 0 0 28px; padding: 0; border: 0 }
+legend { padding: 0; margin-bottom: 8px; font-size: 20px; font-weight: 700 }
+.panel p { margin: 8px 0; color: var(--soft); font-size: 14px }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 12px; min-height: 48px }
+.pick { display: flex; align-items: center; gap: 12px }
+
+input, select, button { font: inherit; color: inherit }
+input[type=range] { flex: 1; width: 100%; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer }
+input[type=color] { flex: none; width: 48px; height: 40px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: pointer }
+select { width: 100%; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg) }
+.sim input[type=range] { accent-color: currentColor }
+
+.seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 12px; background: var(--field) }
+.seg.two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px }
+.seg input, .drop input { position: absolute; opacity: 0; width: 1px; height: 1px }
+.seg span { display: grid; place-items: center; height: 44px; border-radius: 9px; cursor: pointer }
+.seg input:checked + span { background: var(--ink); color: var(--bg) }
+
+.swatches { display: flex; gap: 10px; padding: 8px 0 }
+.swatches button { flex: 1; height: 44px; padding: 0; border: 0; border-radius: 9px; cursor: pointer }
+
+.drop { display: grid; place-items: center; min-height: 84px; padding: 12px; border: 2px dashed var(--line); border-radius: 12px; text-align: center; cursor: pointer }
+.drop:hover, .drop.over { border-color: var(--ink) }
+.panel .error { color: #c81e10; font-weight: 600 }
+@media (prefers-color-scheme: dark) { .panel .error { color: #ff8a78 } }
+
+.buttons { display: flex; flex-wrap: wrap; gap: 8px }
+.buttons button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer }
+.buttons button:hover { border-color: var(--ink) }
+.install { margin-top: 28px }
+.install a { display: grid; place-items: center; min-height: 52px; border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 700; text-decoration: none }
+
+:focus-visible, .seg input:focus-visible + span, .drop:focus-within { outline: 3px solid var(--ink); outline-offset: 2px }
+.stage :focus-visible { outline-color: currentColor }
+
+@media (max-width: 760px) {
+  .setup body { display: block }
+  .stage { position: sticky; top: 0; z-index: 2; gap: 10px; padding: 14px 16px }
+  .setup .pump { width: min(56vw, 36vh); box-shadow: inset 0 0 0 2px #000, 8px 12px 0 rgb(0 0 0 / .2) }
+  .panel { overflow: visible }
+}

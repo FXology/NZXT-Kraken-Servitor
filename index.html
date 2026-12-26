@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kraken screen</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<script>
+  // CAM opens this page twice: once as the settings window, and once more with
+  // ?kraken=1 as the hidden page that is drawn on the cooler.
+  document.documentElement.className =
+    new URLSearchParams(location.search).get('kraken') === '1' ? 'lcd' : 'setup'
+</script>
+</head>
+<body>
+
+<section class="stage" id="stage">
+  <div class="pump">
+    <div class="face" id="face">
+      <img id="picture" alt="" hidden>
+      <canvas id="fx"></canvas>
+      <div class="read">
+        <img id="logo" alt="" hidden>
+        <div class="big" id="slot-big"></div>
+        <div class="pair"><div id="slot-left"></div><div id="slot-right"></div></div>
+        <p id="notice" hidden>No data from CAM</p>
+      </div>
+    </div>
+  </div>
+  <div class="sim setup-only">
+    <label for="sim">Preview</label>
+    <span>Idle</span><input type="range" id="sim" min="0" max="1" step="0.01" value="0.45"><span>Full load</span>
+    <p>These numbers are made up. Your cooler shows the real ones.</p>
+  </div>
+</section>
+
+<form class="panel setup-only" id="panel">
+  <h1>Kraken screen</h1>
+
+  <fieldset>
+    <legend>Animation</legend>
+    <div class="seg" id="effects">
+      <label><input type="radio" name="effect" value="corona"><span>Corona</span></label>
+      <label><input type="radio" name="effect" value="coolant"><span>Coolant</span></label>
+      <label><input type="radio" name="effect" value="vortex"><span>Vortex</span></label>
+      <label><input type="radio" name="effect" value="none"><span>None</span></label>
+    </div>
+    <div class="row">
+      <label for="source">Reacts to</label>
+      <select id="source" name="source">
+        <option value="hottest">CPU and GPU</option>
+        <option value="cpu">CPU</option>
+        <option value="gpu">GPU</option>
+        <option value="liquid">Liquid temperature</option>
+      </select>
+    </div>
+    <div class="swatches" id="swatches"></div>
+    <div class="row">
+      <label for="cool">Cool color, at <output data-temp="coolAt"></output></label>
+      <span class="pick"><input type="range" name="coolAt" min="20" max="60" step="1" aria-label="Cool temperature"><input type="color" id="cool" name="cool"></span>
+    </div>
+    <div class="row">
+      <label for="hot">Hot color, at <output data-temp="hotAt"></output></label>
+      <span class="pick"><input type="range" name="hotAt" min="40" max="100" step="1" aria-label="Hot temperature"><input type="color" id="hot" name="hot"></span>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Numbers</legend>
+    <div class="row"><label for="big">Center</label><select id="big" name="big" class="metric"></select></div>
+    <div class="row"><label for="left">Bottom left</label><select id="left" name="left" class="metric"></select></div>
+    <div class="row"><label for="right">Bottom right</label><select id="right" name="right" class="metric"></select></div>
+    <div class="row">
+      <label for="unit">Temperature in</label>
+      <select id="unit" name="unit"><option value="C">Celsius</option><option value="F">Fahrenheit</option></select>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Picture</legend>
+    <label class="drop" id="drop"><input type="file" id="file" accept="image/*"><span id="drop-text">Choose an image, GIF or logo, or drop one here</span></label>
+    <p class="error" id="file-error" role="alert" hidden></p>
+    <div id="picture-options" hidden>
+      <div class="seg two">
+        <label><input type="radio" name="place" value="background"><span>Background</span></label>
+        <label><input type="radio" name="place" value="logo"><span>Logo</span></label>
+      </div>
+      <div class="row"><label for="zoom">Size</label><input type="range" id="zoom" name="zoom" min="0.3" max="3" step="0.01"></div>
+      <div class="row" id="dim-row"><label for="dim">Darken</label><input type="range" id="dim" name="dim" min="0" max="0.9" step="0.01"></div>
+      <p>Drag the picture on the preview to move it.</p>
+      <div class="buttons"><button type="button" id="center">Center picture</button><button type="button" id="remove">Remove picture</button></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Performance</legend>
+    <div class="row">
+      <label for="fps">Frame rate</label>
+      <select id="fps" name="fps"><option value="15">15 fps, lightest</option><option value="30">30 fps</option><option value="60">60 fps, smoothest</option></select>
+    </div>
+  </fieldset>
+
+  <div class="buttons"><button type="button" id="reset">Reset all settings</button></div>
+
+  <div class="install" id="install" hidden>
+    <a id="send">Open in NZXT CAM</a>
+    <p>Do your setup inside CAM. Settings made in this browser stay in this browser.</p>
+  </div>
+</form>
+
+<script src="effects.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
