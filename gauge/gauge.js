@@ -31,7 +31,8 @@ const spring = (s, to, k, c, dt) => { s.v += ((to - s.x) * k - s.v * c) * dt; s.
 const HEAD = `#version 300 es
 precision highp float;
 vec3 heatColor(float h){
-  vec3 c = mix(vec3(.10, .55, 1.), vec3(1., .62, .12), smoothstep(.25, .6, h));
+  vec3 c = mix(vec3(.10, .55, 1.), vec3(.08, .86, .62), smoothstep(.22, .4, h));    // through teal, never grey
+  c = mix(c, vec3(1., .62, .12), smoothstep(.4, .6, h));
   return mix(c, vec3(1., .17, .05), smoothstep(.6, .95, h));
 }`
 
@@ -41,7 +42,7 @@ in vec2 a; out vec2 uv; void main(){ uv = a * .5 + .5; gl_Position = vec4(a, 0.,
 const FRAGMENT = `${HEAD}
 in vec2 uv; out vec4 result;
 uniform sampler2D plate, skull, depthMap, masks, numbers;
-uniform float T, lod, big, heat, flash, load, awake, flow;
+uniform float T, lod, big, heat, forge, flash, load, awake, flow;
 uniform vec2 gaze, shift, lamp, lensAt, eyeAt;
 uniform vec3 pose;                    // yaw, pitch, roll
 uniform vec3 eye;                     // shutter opening, lens power, small eye power
@@ -94,7 +95,7 @@ vec3 drawPlate(vec2 p){
   float n = noise(q * .03 + vec2(0., -T * .6));
   float glint = pow(.5 + .5 * sin((q.x * .6 + q.y) * .02 - flow), 24.);
   c += c * m.g * glint * (.4 + 1.2 * load);
-  c += m.g * heat * heat * vec3(1., .16, .03) * (.25 + 1.6 * c.r) * (.65 + .6 * n);
+  c += m.g * forge * forge * vec3(1., .16, .03) * (.25 + 1.6 * c.r) * (.65 + .6 * n);
   return c;
 }
 
@@ -174,7 +175,7 @@ void main(){
     vec2 slope = vec2(depthAt(q - vec2(5., 0.)) - depthAt(q + vec2(5., 0.)), depthAt(q - vec2(0., 5.)) - depthAt(q + vec2(0., 5.))) * 7.;
     float light = dot(slope, (lamp - p) / 420.) + dot(slope, -pose.xy) * 2.2;
     k.rgb *= clamp(.93 + .75 * light, .35, 1.7) * mix(.62, 1., awake);
-    k.rgb += k.rgb * heat * vec3(.9, .1, 0.) * (.25 + .6 * smoothstep(250., 420., p.y));
+    k.rgb += k.rgb * forge * vec3(.9, .1, 0.) * (.25 + .6 * smoothstep(250., 420., p.y));
     c = mix(c, k.rgb, k.a);
     vec3 glow = mix(vec3(.12, .62, 1.), vec3(1., .2, .05), heat);
     vec2 a = p - lensAt, b = p - eyeAt;
@@ -263,7 +264,7 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
   let written = ''
   function write () {
     const texts = tubes.map(t => t.temp == null ? '--' : String(Math.round(t.shown)))
-    const key = texts.join() + options.big.toFixed(3) + tubes.map(t => (t.heat * 12 | 0)).join()
+    const key = texts.join() + options.big.toFixed(3) + tubes.map(t => (t.heat * 40 | 0)).join()
     if (key === written) return
     written = key
     pen.setTransform(1, 0, 0, 1, 0, 0)
@@ -271,8 +272,8 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
     const tall = 74 + GROW * options.big                     // window height in art pixels
     texts.forEach((text, i) => {
       const h = tubes[i].heat
-      const color = [[150, 214, 255], [255, 205, 120], [255, 120, 88]]
-      const [a, b, t] = h < 0.6 ? [color[0], color[1], smooth(0.25, 0.6, h)] : [color[1], color[2], smooth(0.6, 0.95, h)]
+      const [blue, teal, amber, red] = [[150, 214, 255], [130, 245, 205], [255, 205, 120], [255, 120, 88]]
+      const [a, b, t] = h < 0.4 ? [blue, teal, smooth(0.22, 0.4, h)] : h < 0.6 ? [teal, amber, smooth(0.4, 0.6, h)] : [amber, red, smooth(0.6, 0.95, h)]
       const rgb = a.map((v, n) => mix(v, b[n], t) | 0).join()
       pen.setTransform(2, 0, 0, 268 / tall, i * 312 + 156, 134)
       const size = tall * 1.12
@@ -301,7 +302,7 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
   const me = {
     mood: 'Waking up', sticky: 0, awake: 1, asleep: false, quiet: 0, startle: 0, heat: 0, load: 0,
     gx: S(), gy: S(), wantX: 0, wantY: 0, yaw: S(), pitch: S(), roll: S(), tilt: 0, x: S(), y: S(),
-    lid: S(1), lidWant: 1, blink: 0, nextBlink: 2, next: 1, attention: 0, flash: 0, stats: false
+    lid: S(1), lidWant: 1, blink: 0, nextBlink: 2, next: 1, attention: 0, flash: 0, stats: false, angry: false, red: 0
   }
   const pool = []
   const later = []
@@ -346,7 +347,7 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
   function decide () {
     me.next = rnd(1.3, 4.2) * mix(1, 0.4, me.heat)
     if (me.asleep) { say('Asleep'); if (random() < 0.4) steam(pick([-1, 1]), 0); return }
-    if (me.heat > 0.72) {
+    if (me.angry) {
       steam(-1, 1); steam(1, 1); me.flash = 0.5; me.lidWant = rnd(0.5, 0.7)
       const hottest = tubes.reduce((a, b) => b.heat > a.heat ? b : a)
       random() < 0.5 ? lookAtTube(tubes.indexOf(hottest)) : look(rnd(-1, 1), rnd(-0.5, 0.6))
@@ -380,6 +381,7 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
     }
     me.load = max(tubes[1].load, tubes[2].load)
     for (const s of [me.gx, me.gy, me.yaw, me.pitch, me.roll, me.x, me.y]) s.x = s.v = 0
+    me.angry = me.heat > 0.6; me.red = me.angry ? 1 : 0
     Object.assign(me, { lid: S(1), blink: 0, awake: 1, asleep: false, startle: 0, flash: 0, mood: 'Motion is off' })
   }
 
@@ -401,6 +403,8 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
       if (t.was != null && abs(t.temp - t.was) > 7) { if (me.attention <= 0 && !me.asleep) { lookAtTube(i); me.next = 2; say(`Watching the ${['liquid', 'GPU', 'CPU'][i]} ${t.temp > t.was ? 'rise' : 'fall'}`) } t.was = t.temp }
     })
     me.heat += (heat - me.heat) * min(1, dt * 2)
+    if (me.heat > (me.angry ? 0.5 : 0.7) !== me.angry) { me.angry = !me.angry; if (!me.asleep) me.blink = 0.3 }   // changes colour behind a blink
+    me.red += ((me.angry ? 1 : 0) - me.red) * min(1, dt * 9)
     const load = max(tubes[1].load, tubes[2].load)
     me.load += (load - me.load) * min(1, dt * 4)
     flow += dt * (0.8 + 7 * me.load)
@@ -495,7 +499,7 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
       else for (carry += min(dt, 0.1); carry >= 1 / 60; carry -= 1 / 60) live(1 / 60)
       write()
 
-      const hot = smooth(0.45, 0.8, me.heat)
+      const hot = me.red
       const yaw = me.yaw.x, pitch = me.pitch.x, roll = me.roll.x
       const place = ([x, y], depth) => {                     // where a point of the skull ends up on screen
         const dx = x - SKULL[0] + yaw * 130 * depth, dy = y - SKULL[1] + pitch * 130 * depth
@@ -511,6 +515,7 @@ export async function createGauge (canvas, { art = new URL('art/', import.meta.u
       gl.uniform1f(u('lod'), max(0, Math.log2(VIEW.size / size) - 0.35))
       gl.uniform1f(u('big'), smooth(0, 1, options.big))
       gl.uniform1f(u('heat'), hot)
+      gl.uniform1f(u('forge'), smooth(0.4, 0.95, me.heat))
       gl.uniform1f(u('flash'), me.flash)
       gl.uniform1f(u('load'), 0.08 + me.load * 0.95)
       gl.uniform1f(u('awake'), me.awake)
