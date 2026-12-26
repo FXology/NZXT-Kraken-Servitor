@@ -14,7 +14,7 @@ picture, GIF or logo behind the numbers if you want one.
 
 1. In NZXT CAM, open **Lighting** and select the Kraken.
 2. Set **Mode** to **Web Integration**, then choose **Edit** on the custom mode.
-3. Paste the page's web address and click the arrow.
+3. Paste <https://fxology.github.io/NZXT-Kraken-Screen-mine/> and click the arrow.
 4. Change the settings in the window CAM opens. The cooler updates as you go.
 
 Live stats need CAM 4.50.0 or newer.
