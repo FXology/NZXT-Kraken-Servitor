@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Reactor blockout</title>
-<meta name="claude:search" content="A greybox blockout of a living 3D machine for a round cooler screen, in plain grey shapes. Its core is a mechanical eye that follows the mouse, blinks, dozes off and gets angry. Click to poke it, drag to spin the gears, type to fire the pistons, or trigger PC events such as a load spike. An interactive clay model or virtual pet prototype.">
+<title>Servo-skull blockout</title>
+<meta name="claude:search" content="A greybox blockout of a living servo-skull for a round cooler screen, in plain grey shapes. The skull floats in front of turning gears, follows the mouse with its lens eye, chatters its jaw, dozes off and gets angry. Click to poke it, grab and throw it, spin the gears, type to make it talk, or trigger PC events such as a load spike. An interactive clay model or virtual pet prototype.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@75..100,500..800&display=swap">
 <style>
@@ -58,14 +58,14 @@ summary{margin-top:22px;padding:10px 0;font-weight:700;cursor:pointer}
   </div>
 </section>
 <aside>
-  <h1>Reactor blockout</h1>
+  <h1>Servo-skull blockout</h1>
   <p>It has moods now, and nothing loops. Grey shapes only, orange marks heat, sparks and steam.</p>
   <h2>Play with it</h2>
   <ul>
-    <li><b>Move the mouse</b> and the eye follows you, until it gets bored.</li>
-    <li><b>Click</b> to poke it.</li>
-    <li><b>Drag</b> the gears to spin them.</li>
-    <li><b>Type</b> and every key fires a piston.</li>
+    <li><b>Move the mouse</b>: the lens looks first, then the head follows.</li>
+    <li><b>Click</b> to poke it, <b>drag</b> to grab and throw it.</li>
+    <li><b>Drag the gears</b> behind it to spin them.</li>
+    <li><b>Type</b> and it mutters along with every key.</li>
   </ul>
   <button id="music" aria-pressed="false">Pretend music is playing</button>
   <p class="note">On the real cooler these need a small helper app on your PC, because the screen has no touch and CAM only sends PC stats.</p>
@@ -81,6 +81,7 @@ summary{margin-top:22px;padding:10px 0;font-weight:700;cursor:pointer}
 <script type="module">
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { buildSkull } from './skull.js'
 
 const $ = id => document.getElementById(id)
 const { sin, cos, PI, max, min } = Math
@@ -91,21 +92,21 @@ const at = i => PI / 2 + i * TAU * 11 / (SUN + RING)         // spacing where th
 
 // name, what it does, label position
 const PARTS = {
-  core: ['Core eye', 'Looks around, blinks, squints when hot, closes when asleep.', [0, -0.2, 0.2]],
-  cage: ['Lens rings', 'Twist to focus and lean with every glance.', [0.24, 0.17, 0.2]],
-  sun: ['Main gear', 'Turns with load and drives every other gear.', [-0.27, 0.27, 0.08]],
+  skull: ['Servo-skull', 'The creature. Floats, leans, flinches, sleeps on the plate.', [-0.2, 0.62, 0.5]],
+  lens: ['Lens eye', 'Twists to focus, squints when angry, shuts when asleep.', [0.2, 0.3, 0.75]],
+  implants: ['Implants', 'Steel cap, ear discs that vent steam, antenna.', [0.36, 0.55, 0.45]],
+  cables: ['Cables', 'Hang from the skull and swing when it moves.', [-0.3, -0.2, 0.3]],
+  sun: ['Main gear', 'A halo behind the skull. Turns with load and drives every other gear.', [-0.42, 0.12, 0.08]],
   planets: ['Small gears', 'Five gears that mesh with the main gear and the ring.', [-0.56, 0.27, 0.1]],
   ring: ['Ring gear', 'Runs around the screen edge.', [0.6, 0.56, 0.08]],
-  emblem: ['Emblem', 'Chapter symbol on a fixed cap, always upright.', [0, 0.61, 0.16]],
   pistons: ['Pistons', 'Each one fires on its own.', [0.38, 0.5, 0.16]],
   plate: ['Number plate', 'One big number, close to the viewer.', [0, -0.74, 0.36]],
-  vents: ['Exhausts', 'Sighs, huffs and angry steam.', [-0.52, -0.22, 0.32]],
   hoses: ['Hoses', 'Run from the frame into the plate.', [0.82, -0.1, 0.25]],
   seal: ['Purity seal', 'Two paper strips that swing when the machine shakes.', [0.56, -0.42, 0.4]],
   frame: ['Outer frame', 'Armored rim with clamps, cropped by the round screen.', [-0.72, 0.66, 0.2]],
   back: ['Back gears', 'Big slow gears in the dark, for depth.', [0.3, 0.36, -0.3]]
 }
-const GREY = { core: 0xf4f4f2, cage: 0xc9c9c6, sun: 0xa9a9a6, planets: 0xb9b9b6, ring: 0x80807d, emblem: 0xe6e6e3, pistons: 0xd0d0cd, plate: 0x9b9b98, vents: 0xc4c4c1, hoses: 0x5c5c5a, seal: 0xdededb, frame: 0x8d8d8a, back: 0x4d4d4b }
+const GREY = { skull: 0xc9c9c4, lens: 0x8f8f8c, implants: 0x6a6a67, cables: 0x7d7d7a, sun: 0xa9a9a6, planets: 0xb9b9b6, ring: 0x80807d, pistons: 0xd0d0cd, plate: 0x9b9b98, hoses: 0x5c5c5a, seal: 0xdededb, frame: 0x8d8d8a, back: 0x4d4d4b }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
 renderer.shadowMap.enabled = true
@@ -151,24 +152,25 @@ function teeth (n, m, inside) {
 }
 const gear = (n, m, depth, hole, z = 0) => { const s = new THREE.Shape(teeth(n, m)); if (hole) s.holes.push(circle(hole)); return solid(s, depth, z) }
 
-const turning = [], pistons = [], cage = [], vents = []
+const turning = [], pistons = []
 
-// the eye: ball with iris and pupil, and two metal lids that close over it
-const eye = new THREE.Group()
-groups.core.add(eye)
-const patch = (r, spread) => new THREE.SphereGeometry(r, 32, 10, 0, TAU, 0, spread).rotateX(PI / 2)
-add('core', new THREE.SphereGeometry(0.212, 32, 24), eye)
-for (const [size, spread, color] of [[0.2135, 0.74, 0x2e2e2f], [0.215, 0.64, 0x8b8b8e], [0.2165, 0.44, 0x5b5b5e]]) add('core', patch(size, spread), eye, new THREE.MeshStandardMaterial({ color, roughness: 0.6 }))
-const pupil = add('core', patch(0.219, 0.27), eye, new THREE.MeshBasicMaterial({ color: 0x0a0a0a }))
-const glint = add('core', new THREE.SphereGeometry(0.017, 12, 8), groups.core, new THREE.MeshBasicMaterial({ color: 0xffffff }))
-glint.position.set(-0.062, 0.075, 0.206)
-const lidShape = new THREE.SphereGeometry(0.229, 32, 12, 0, TAU, 0, PI / 2)
-const lids = [1, -1].map(s => add('core', s > 0 ? lidShape : lidShape.clone().rotateX(PI), groups.core, materials.cage))
-for (const [r0, r1, d, notches] of [[0.272, 0.297, 0.07, 12], [0.241, 0.264, 0.06, 7]]) {
-  const lens = add('cage', washer(r0, r1, d))
-  for (let i = 0; i < notches; i++) add('cage', new THREE.BoxGeometry(0.03, 0.02, d + 0.03).translate((r0 + r1) / 2, 0, 0), lens).rotation.z = i / notches * TAU
-  cage.push(lens)
-}
+const SCALE = 0.42
+const flat = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide, ...more })
+const glow = new THREE.MeshBasicMaterial({ color: 0xffffff })
+const skull = buildSkull({ bone: materials.skull, teeth: flat(0xdadad5), metal: materials.implants, trim: materials.lens, iris: flat(0x4c4c50), pupil: new THREE.MeshBasicMaterial({ color: 0x050505 }), lid: flat(0xa2a29e), glow }, 0.036)
+skull.group.scale.setScalar(SCALE)
+groups.skull.add(skull.group)
+skull.group.traverse(o => { if (o.isMesh) o.userData.key = o.material === materials.implants ? 'implants' : 'skull' })
+skull.rig.traverse(o => { o.userData.key = 'lens' })
+
+// cables: chains of points that fall, swing and drag behind the skull
+const links = [], cableMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8), materials.cables, 60)
+cableMesh.castShadow = true; cableMesh.frustumCulled = false
+groups.cables.add(cableMesh)
+const cables = [[-0.34, -0.3, -0.34, 9, 0.05, 0.017], [-0.16, -0.44, -0.38, 7, 0.05, 0.012], [0.1, -0.44, -0.4, 8, 0.05, 0.02], [0.3, -0.34, -0.36, 7, 0.05, 0.012], [0.52, -0.3, -0.3, 10, 0.052, 0.016]].map(([x, y, z, n, len, r]) => ({
+  root: new THREE.Vector3(x, y, z), len, r,
+  p: Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(x * SCALE * (1 + i * 0.12), 0.1 - i * len, 0.2)), o: Array.from({ length: n + 1 }, (_, i) => new THREE.Vector3(x * SCALE * (1 + i * 0.12), 0.1 - i * len, 0.2))
+}))
 
 turning.push([add('sun', gear(SUN, M, 0.12, 0.302)), 0, 1])
 const ringShape = new THREE.Shape().absarc(0, 0, 1.0, 0, TAU)
@@ -182,15 +184,6 @@ for (let i = -2; i <= 2; i++) {
   turning.push([wheel, offset, -SUN / PLANET])
   if (!i) turning.push([ring, a + (offset - a) * PLANET / RING, -SUN / RING])
   add('planets', disc(0.092, 0.05)).position.set(p.x, p.y, 0)
-}
-{
-  const cap = polar(orbit, at(0))
-  add('emblem', disc(0.125, 0.06, 0.1)).position.set(cap.x, cap.y, 0)
-  const s = new THREE.Shape(), a = 0.29 * PI, q = Math.acos(0.5)
-  s.moveTo(cos(a), sin(a)); for (const [x, y] of [[1.12, sin(a)], [1.12, 1.15], [0.3, 1.15], [0.3, 0.52]]) s.lineTo(x, y)
-  s.absarc(0, 0, 0.6, q, PI - q, true); for (const [x, y] of [[-0.3, 1.15], [-1.12, 1.15], [-1.12, sin(a)], [-cos(a), sin(a)]]) s.lineTo(x, y)
-  s.absarc(0, 0, 1, PI - a, TAU + a, false)
-  add('emblem', solid(s, 0.03, 0).scale(0.07, 0.07, 1)).position.set(cap.x, cap.y - 0.004, 0.145)
 }
 for (const i of [-1.5, -0.5, 0.5, 1.5]) {
   const g = new THREE.Group()
@@ -222,11 +215,6 @@ function write (n) {
 }
 
 for (const side of [-1, 1]) {
-  const g = new THREE.Group()
-  g.position.set(side * 0.5, -0.27, Z - 0.02); g.rotation.z = -side * 0.35
-  groups.vents.add(g)
-  add('vents', new THREE.CylinderGeometry(0.036, 0.036, 0.12, 16).translate(0, 0.03, 0), g)
-  vents.push({ x: side * 0.53, y: -0.17, side })
   const path = new THREE.CatmullRomCurve3([[1.02, 0.02, 0.1], [0.86, -0.2, 0.24], [0.74, -0.32, 0.27], [0.58, -0.43, 0.2]].map(([x, y, z]) => new THREE.Vector3(x * side, y, z)))
   add('hoses', new THREE.TubeGeometry(path, 24, 0.036, 10))
 }
@@ -243,7 +231,7 @@ for (const [i, [n, x, y]] of [[30, -0.6, 0.34], [26, 0.47, 0.62], [24, 0.6, -0.4
 add('back', disc(1.12, 0.04, -0.6))
 
 // ---- sparks and steam: real particles, thrown by events
-const pool = (n, geometry) => Array.from({ length: n }, () => { const m = add('vents', geometry, scene, orange); m.visible = false; return { m, age: 1, life: 1, v: new THREE.Vector3() } })
+const pool = (n, geometry) => Array.from({ length: n }, () => { const m = add('frame', geometry, scene, orange); m.visible = false; return { m, age: 1, life: 1, v: new THREE.Vector3() } })
 const sparkPool = pool(70, new THREE.BoxGeometry(0.07, 0.008, 0.008)), steamPool = pool(36, new THREE.SphereGeometry(0.05, 10, 8))
 const rnd = (a, b) => a + (b - a) * Math.random()
 const pick = list => list[Math.random() * list.length | 0]
@@ -255,9 +243,11 @@ function sparks (x, y, n) {
   }
 }
 function huff (power, side = 0) {
-  for (const v of vents) if (!side || v.side === side) for (let i = 0; i < 3 + power * 6; i++) {
+  for (const way of [-1, 1]) if (!side || way === side) for (let i = 0; i < 3 + power * 6; i++) {
     const s = steamPool[steamAt++ % steamPool.length]
-    Object.assign(s, { age: -i * 0.05, life: rnd(0.5, 1) }); s.m.position.set(v.x, v.y, 0.3); s.v.set(v.side * rnd(0.1, 0.4), rnd(0.5, 0.8) + power * 0.6, 0.05)
+    Object.assign(s, { age: -i * 0.05, life: rnd(0.4, 0.9) })
+    s.m.position.set(way * 0.76, -0.16, -0.1).applyMatrix4(skull.group.matrixWorld)
+    s.v.set(way * (rnd(0.5, 0.8) + power * 0.7), rnd(0.1, 0.5), 0.1)
   }
 }
 function moveParticles (dt) {
@@ -271,31 +261,40 @@ const S = () => ({ x: 0, v: 0 })
 const me = {
   awake: 1, asleep: false, startle: 0, boredom: 0, heat: 0.15, load: 0.15, beat: 0,
   gx: S(), gy: S(), lookX: 0, lookY: 0, lid: S(), lidWant: 0, blink: 0, pupil: { x: 1, v: 0 },
-  speed: 0.4, push: 0, drift: 0, driftWant: 0, jam: 0, shakeX: S(), shakeY: S(), swing: S(), cage: [S(), S()], cageWant: [0, 0],
+  speed: 0.4, push: 0, drift: 0, driftWant: 0, jam: 0, shakeX: S(), shakeY: S(), swing: S(), cage: [S(), S()], cageWant: [0, 0], head: { x: S(), y: S(), z: S(), yaw: S(), pitch: S(), roll: S() }, tilt: 0, jaw: S(), jawWant: 0, wanderX: 0, wanderY: 0,
   next: 1, driftNext: 0, mouse: 0, typed: 0, mood: 'Waking up'
 }
-let time = 0, angle = 0
+let time = 0, angle = 0, grab = null
 const later = [], wait = (s, f) => later.push([time + s, f])
 const say = (text, hold = 1.6) => { me.mood = text; me.moodUntil = time + hold }
 const look = (x, y) => { me.lookX = x; me.lookY = y }
 const kick = p => { me.shakeX.v += rnd(-1, 1) * p; me.shakeY.v += rnd(-1, 1) * p; me.swing.v += rnd(-8, 8) * p }
 const fire = (p, power = 1) => { p.v -= 2.4 * power; kick(0.12 * power) }
 const blink = () => { me.blink = 0.16 }
+const clack = (power = 1) => { me.jaw.v += 5 * power }
+const mutter = n => { for (let i = 0; i < n; i++) wait(i * rnd(0.08, 0.15), () => clack(rnd(0.4, 1.1))) }
+const shove = (x, y, z, p) => { const h = me.head; h.x.v += x * p; h.y.v += y * p; h.z.v += z * p; h.roll.v += -x * p * 3; h.yaw.v += x * p * 4; h.pitch.v += -y * p * 3 }
 function stir (startled) {                       // anything interesting wakes it
   me.boredom = 0
   if (!me.asleep) return
-  me.asleep = false; me.startle = 1; kick(0.8); huff(0.4)
+  me.jawWant = 0; me.tilt = 0
+  me.asleep = false; me.startle = 1; kick(0.4); huff(0.4); shove(0, 1, 0.4, 1.1); clack(1.4)
   say(startled ? 'Startled awake' : 'Waking up', 2)
   wait(0.25, blink); wait(0.5, blink)
 }
 function poke (x, y) {
-  const d = Math.hypot(x, y)
   stir(true); me.startle = 1; look(x, y); me.mouse = 1.5; kick(0.9); sparks(x, y, 9)
-  if (d < 0.3) { me.lidWant = 1; wait(rnd(0.5, 0.9), () => { me.lidWant = 0; blink() }); huff(0.6); say('Ouch, that was the eye', 2) } else {
-    const near = pistons.reduce((a, p) => Math.hypot(p.tip.x - x, p.tip.y - y) < Math.hypot(a.tip.x - x, a.tip.y - y) ? p : a)
-    fire(near, 1.3); say(pick(['Hey!', 'What was that?', 'Flinching'])); wait(0.5, blink)
+  const h = me.head
+  if (Math.hypot(x - h.x.x, y - h.y.x) < 0.42) {
+    const onLens = Math.hypot(x - lensAt.x, y - lensAt.y) < 0.14
+    shove((h.x.x - x) * 5, (h.y.x - y) * 5, -1.4, 1); clack(1.8)
+    if (onLens) { me.lidWant = 1; wait(rnd(0.6, 1), () => { me.lidWant = 0; blink() }); huff(0.6); say('Ouch, that was the lens', 2) } else { say(pick(['Hey!', 'Rude', 'Knocked back'])); wait(0.5, blink); wait(0.6, () => mutter(5)) }
+  } else {
+    fire(pistons.reduce((a, p) => Math.hypot(p.tip.x - x, p.tip.y - y) < Math.hypot(a.tip.x - x, a.tip.y - y) ? p : a), 1.3)
+    shove(h.x.x - x, h.y.x - y, 0, 0.5); say(pick(['What was that?', 'Flinching'])); wait(0.5, blink)
   }
 }
+const lensAt = new THREE.Vector3()
 function jam () {
   if (me.jam > 0) return
   me.jam = rnd(0.9, 1.7)
@@ -304,19 +303,44 @@ function jam () {
   for (let t = 0; t < me.jam; t += 0.22) wait(t, () => { sparks(c.x, c.y, 5); kick(0.35) })
   wait(me.jam, () => { me.push += 6; kick(1.2); sparks(c.x, c.y, 18); huff(0.7); if (!me.asleep) { blink(); say('And it breaks free') } })
 }
-const glances = [['Checking the number', 0, -1], ['Looking at you', 0, 0], ['Watching the left gear', -0.9, 0.4], ['Watching the right gear', 0.9, 0.4], ['Looking up', 0.1, 1]]
+const glances = [['Reading its own temperature', 0, -1], ['Looking at you', 0, 0], ['Watching the left gear', -0.9, 0.4], ['Watching the right gear', 0.9, 0.4], ['Looking up', 0.1, 1]]
+const pull = new THREE.Vector3()
+function swingCables (dt) {
+  for (const { root, len, p, o } of cables) {
+    for (let i = 1; i < p.length; i++) {
+      pull.subVectors(p[i], o[i]).multiplyScalar(0.985); o[i].copy(p[i]); p[i].add(pull); p[i].y -= 4 * dt * dt
+      p[i].x += sin(time * 1.1 + i * 0.5 + root.x * 20) * 0.05 * dt * dt
+    }
+    p[0].copy(root).applyMatrix4(skull.group.matrixWorld)
+    for (let n = 0; n < 5; n++) for (let i = 1; i < p.length; i++) {
+      pull.subVectors(p[i], p[i - 1]); const fix = (pull.length() - len) / pull.length()
+      if (i === 1) p[i].addScaledVector(pull, -fix); else { p[i].addScaledVector(pull, -fix / 2); p[i - 1].addScaledVector(pull, fix / 2) }
+      p[i].z = Math.max(p[i].z, 0.13); if (p[i].y < -0.24) p[i].z = Math.min(p[i].z, 0.17)   // behind the plate, in front of the gears
+    }
+  }
+}
+const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), middle = new THREE.Vector3(), size = new THREE.Vector3()
+function drawCables () {
+  let n = 0
+  for (const { p, r } of cables) for (let i = 1; i < p.length; i++) {
+    pull.subVectors(p[i], p[i - 1]); const l = pull.length()
+    turn.setFromUnitVectors(UP, pull.divideScalar(l)); middle.addVectors(p[i], p[i - 1]).multiplyScalar(0.5); size.set(r, l * 1.08, r)
+    cableMesh.setMatrixAt(n++, matrix.compose(middle, turn, size))
+  }
+  cableMesh.count = n; cableMesh.instanceMatrix.needsUpdate = true
+}
 function decide () {                             // what to do when nobody bothers it
   const roll = Math.random()
-  if (me.asleep) { me.next = rnd(2.5, 5); if (roll < 0.6) huff(0, pick([-1, 1])); if (roll > 0.85) fire(pick(pistons), 0.35); return }
+  if (me.asleep) { me.next = rnd(2.5, 5); if (roll < 0.5) huff(0, pick([-1, 1])); if (roll > 0.75) mutter(3); return }
   me.next = rnd(0.7, 3.4) / (1 + 1.6 * me.heat)
   if (me.heat > 0.7 && roll < 0.55) {
-    huff(1); kick(0.7); look(rnd(-1, 1), rnd(-0.6, 0.8)); say(pick(['Angry, venting steam', 'Too hot', 'Straining']))
+    huff(1); kick(0.7); look(rnd(-1, 1), rnd(-0.6, 0.8)); me.jawWant = 0.5; wait(0.8, () => { me.jawWant = 0; clack(1.5) }); say(pick(['Screaming in binary', 'Too hot, venting steam', 'Gnashing its teeth']))
     const c = polar(M * SUN / 2, at(pick([-1, 0, 1]))); sparks(c.x, c.y, 14)
-  } else if (roll < 0.5) { const [text, x, y] = pick(glances); look(x + rnd(-0.15, 0.15), y + rnd(-0.15, 0.15)); say(text) }
+  } else if (roll < 0.5) { const [text, x, y] = pick(glances); look(x + rnd(-0.15, 0.15), y + rnd(-0.15, 0.15)); me.tilt = Math.random() < 0.4 ? rnd(-0.3, 0.3) : 0; say(text) }
   else if (roll < 0.68) { blink(); if (Math.random() < 0.3) wait(0.28, blink) }
-  else if (roll < 0.78) { pistons.forEach((p, i) => wait(i * 0.16, () => fire(p, 0.9))); say('Stretching its pistons') }
-  else if (roll < 0.86) { me.push += rnd(-2.5, 3.5); me.cageWant = me.cageWant.map(a => a + rnd(-2, 2)); say('Refocusing') }
-  else if (roll < 0.92) { huff(0.2); me.lidWant = 0.5; wait(0.9, () => { me.lidWant = 0 }); say('Sighing') }
+  else if (roll < 0.78) { mutter(rnd(5, 14) | 0); say('Muttering in binary') }
+  else if (roll < 0.86) { me.push += rnd(-2.5, 3.5); me.cageWant = me.cageWant.map(a => a + rnd(-2, 2)); me.tilt = rnd(-0.25, 0.25); say('Refocusing') }
+  else if (roll < 0.92) { huff(0.2); me.lidWant = 0.5; me.jawWant = 0.25; wait(0.9, () => { me.lidWant = 0; me.jawWant = 0 }); say('Sighing') }
   else jam()
 }
 let shownHeat = 0.15
@@ -325,20 +349,20 @@ function live (dt) {
   for (let i = later.length; i--;) if (later[i][0] <= time) later.splice(i, 1)[0][1]()
   // load follows the PC, heat lags behind it like a real cooler
   const jump = state.load - me.load
-  if (jump > 0.25) { stir(true); me.push += 5 * jump; me.startle = 1; look(0, 0.5); say('Load spike, bracing', 2); pistons.forEach(p => fire(p, jump)) }
+  if (jump > 0.25) { stir(true); me.push += 5 * jump; me.startle = 1; look(0, 0.5); say('Load spike, bracing', 2); pistons.forEach(p => fire(p, jump)); shove(rnd(-0.4, 0.4), 0.5, -1, jump * 1.6); me.jawWant = 0.45; wait(0.7, () => { me.jawWant = 0 }) }
   me.load = state.load
   me.heat += (me.load - me.heat) * dt / 5
   if (Math.abs(me.heat - shownHeat) > 0.12) { shownHeat = me.heat; if (!me.asleep && me.mouse <= 0) { look(0, -1); say('Noticing the temperature') } }
 
   me.boredom += dt; me.mouse -= dt; me.startle = max(0, me.startle - dt * 0.8); me.typed = max(0, me.typed - dt * 0.9)
-  if (!me.asleep && me.boredom > 28 && me.load < 0.3 && !state.music) { me.asleep = true; huff(0.1); say('Dozing off', 3) }
+  if (!me.asleep && me.boredom > 28 && me.load < 0.3 && !state.music) { me.asleep = true; me.tilt = pick([-1, 1]) * rnd(0.1, 0.2); me.jawWant = 0.5; me.lidWant = 0; wait(1.3, () => { me.jawWant = me.asleep ? 0.12 : 0 }); say('Yawning, dozing off', 3) }
   me.awake += ((me.asleep ? 0 : 1) - me.awake) * dt * (me.asleep ? 0.7 : 5)
   me.next -= dt
   if (me.next < 0 && me.jam <= 0 && me.mouse <= 0) decide()
 
   if (state.music) {
     me.beat += dt * 1.85; me.boredom = 0
-    if (me.beat >= 1) { me.beat %= 1; me.n = (me.n | 0) + 1; fire(pistons[[0, 3, 1, 2][me.n % 4]], 0.9); me.push += me.n % 4 ? 0.8 : 2.2; if (me.mouse <= 0) look(sin(me.n * 2.4) * 0.7, me.n % 2 ? 0.45 : -0.35); say('Moving to the music') }
+    if (me.beat >= 1) { me.beat %= 1; me.n = (me.n | 0) + 1; fire(pistons[[0, 3, 1, 2][me.n % 4]], 0.9); me.push += me.n % 4 ? 0.8 : 2.2; shove(0, me.n % 2 ? -0.5 : 0.25, 0, 1); if (me.n % 2) clack(0.8); me.tilt = me.n % 4 < 2 ? 0.14 : -0.14; if (me.mouse <= 0) look(sin(me.n * 2.4) * 0.7, me.n % 2 ? 0.45 : -0.35); say('Moving to the music') }
   }
 
   // eye
@@ -359,6 +383,22 @@ function live (dt) {
   angle += me.speed * dt
 
   for (const p of pistons) { spring(p, 0.018 * sin(angle * 2.4 + p.tip.x * 9) * me.awake, 130, 9, dt); if (p.x < -0.1) { p.x = -0.1; p.v *= -0.3 } }
+  // the head: a floating weight on springs. The lens looks first, the head follows.
+  const h = me.head, up = me.awake, calm = 1 - 0.6 * me.heat
+  if (Math.random() < dt * 0.8) { me.wanderX = rnd(-0.07, 0.07); me.wanderY = rnd(-0.04, 0.05) }
+  const held = grab?.skull
+  const tx = held ? max(-0.55, min(0.55, grab.x - grab.ox)) : (me.wanderX + me.gx.x * 0.1) * up, ty = held ? max(-0.1, min(0.55, grab.y - grab.oy)) : 0.32 * up + 0.235 * (1 - up) + (me.wanderY + 0.018 * sin(time * 1.7)) * up + 0.004 * sin(time * 1.3)
+  const k = held ? 160 : 9 + 9 * me.heat, c = held ? 16 : 3.4
+  spring(h.x, tx, k, c, dt); spring(h.y, ty, k * 1.2, c, dt); spring(h.z, 0.42 + 0.05 * me.startle, 26, 6, dt)
+  spring(h.yaw, me.gx.x * 0.62 * up - h.x.v * 0.25, 26 / calm, 6.5, dt); spring(h.pitch, -me.gy.x * 0.42 * up + (1 - up) * 0.16, 26 / calm, 6.5, dt)
+  spring(h.roll, me.tilt - h.x.v * 0.5 - h.x.x * 0.2, 18, 4.6, dt)
+  if (me.heat > 0.65) { h.yaw.v += rnd(-1, 1) * me.heat * dt * 40; h.roll.v += rnd(-1, 1) * me.heat * dt * 30 }
+  spring(me.jaw, me.jawWant + max(0, me.startle - 0.6) * 0.5, 190, 15, dt)
+  if (me.jaw.x < 0) { me.jaw.x = 0; me.jaw.v *= -0.25 }
+  skull.group.position.set(h.x.x, h.y.x, h.z.x); skull.group.rotation.set(h.pitch.x, h.yaw.x, h.roll.x, 'YXZ'); skull.group.updateMatrixWorld(true)
+  skull.rig.getWorldPosition(lensAt)
+  swingCables(dt)
+
   // the rings twist as the eye refocuses, a little late and with some overshoot
   me.cage.forEach((c, i) => spring(c, me.cageWant[i] + (me.gx.x * 1.4 + me.gy.x + me.startle * 1.2) * [1, -1.5][i], [34, 60][i], [4, 5][i], dt))
   spring(me.shakeX, 0, 260, 11, dt); spring(me.shakeY, 0, 260, 11, dt); spring(me.swing, me.speed * 0.02, 38, 1.6, dt)
@@ -389,6 +429,7 @@ function paint () {
   $('names').setAttribute('aria-pressed', state.names); $('play').setAttribute('aria-pressed', state.play)
   $('music').setAttribute('aria-pressed', state.music); $('load').value = state.load
   for (const k in PARTS) { groups[k].visible = !state.off.includes(k); $('show-' + k).checked = groups[k].visible }
+  skull.group.traverse(o => { if (o.isMesh) o.visible = !state.off.includes(o.userData.key) })
 }
 for (const m of ['front', 'side', 'free']) $(m).onclick = () => setMode(m)
 $('names').onclick = () => { state.names = !state.names; paint() }
@@ -402,20 +443,19 @@ $('jam').onclick = () => { stir(); jam() }
 
 // your hands: mouse, clicks, drags, keys
 const point = e => { const b = $('stage').getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2] }
-let grab = null
 addEventListener('pointermove', e => {
   if (e.target.closest?.('aside') || state.mode !== 'front') return
   const [x, y] = point(e)
   if (!me.asleep || Math.hypot(x, y) < 1) stir()
   look(x * 1.1, y * 1.1); me.mouse = 2.2
   if (!grab) return
-  const turn = Math.atan2(grab.x * y - grab.y * x, grab.x * x + grab.y * y)
-  grab.moved += Math.abs(turn); me.push += turn * 5
-  if (grab.moved > 0.12) say('You are turning the gears')
+  const spin = Math.atan2(grab.x * y - grab.y * x, grab.x * x + grab.y * y)
+  grab.moved += Math.hypot(x - grab.x, y - grab.y)
+  if (grab.skull) { if (grab.moved > 0.1) { say('Let go!'); if (Math.random() < 0.12) clack(1) } } else { me.push += spin * 5; if (grab.moved > 0.1) say('You are turning the gears') }
   Object.assign(grab, { x, y })
 })
-$('stage').addEventListener('pointerdown', e => { if (state.mode === 'front') { const [x, y] = point(e); grab = { x, y, moved: 0 } } })
-addEventListener('pointerup', () => { if (grab && grab.moved < 0.05) poke(grab.x, grab.y); grab = null })
+$('stage').addEventListener('pointerdown', e => { if (state.mode === 'front') { const [x, y] = point(e), h = me.head; grab = { x, y, moved: 0, skull: Math.hypot(x - h.x.x, y - h.y.x) < 0.42, ox: x - h.x.x, oy: y - h.y.x }; stir(true) } })
+addEventListener('pointerup', () => { if (grab && grab.moved < 0.05) poke(grab.x, grab.y); else if (grab?.skull) { me.startle = 1; huff(0.5); say('Dizzy', 2); wait(0.4, blink); wait(0.7, blink) } grab = null })
 addEventListener('pointercancel', () => { grab = null })
 addEventListener('keydown', e => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,button,summary') && /^(Arrow|Tab|Enter| |Home|End|Page)/.test(e.key)) return
@@ -423,32 +463,38 @@ addEventListener('keydown', e => {
   if (e.key === ' ') e.preventDefault()
   stir(); me.typed = min(4, me.typed + 0.5)
   fire(e.key === ' ' || e.key === 'Enter' ? pistons[1] : pistons[e.key.charCodeAt(0) % 4], e.key === 'Enter' ? 1.6 : 0.9)
+  clack(e.key === ' ' ? 0.6 : 1)
   if (e.key === 'Enter') { huff(0.4); me.push += 2 }
   if (me.mouse <= 0) look(rnd(-0.5, 0.5), -0.8)
-  say(me.typed > 2.5 ? 'Keeping up with your typing' : 'Listening to your keys')
+  say(me.typed > 2.5 ? 'Muttering along with your typing' : 'Repeating your keys')
 })
 $('parts').onchange = e => { const k = e.target.id.slice(5); state.off = e.target.checked ? state.off.filter(x => x !== k) : [...state.off, k]; paint() }
 $('parts').onpointerover = e => { focus = e.target.closest('.part')?.dataset.k || '' }
 $('parts').onpointerleave = () => { focus = '' }
 
 const hotColor = new THREE.Color(0xff5a1f), v = new THREE.Vector3(), real = $('real').getContext('2d')
-let last = 0
+let last = 0, carry = 0
 function frame (now) {
   requestAnimationFrame(frame)
-  let dt = min(0.1, (now - last) / 1000); last = now
-  if (state.play) for (; dt > 0; dt -= 1 / 60) live(min(dt, 1 / 60))   // small steps keep the springs stable
+  const dt = min(0.1, (now - last) / 1000); last = now
+  if (state.play) for (carry += dt; carry >= 1 / 60; carry -= 1 / 60) live(1 / 60)   // fixed steps keep the springs stable
   const heat = me.heat
   for (const [o, offset, ratio] of turning) o.rotation.z = offset + angle * ratio
   for (const p of pistons) p.rod.position.y = p.x
-  eye.rotation.set(-me.gy.x * 0.62, me.gx.x * 0.72, 0)
-  glint.visible = me.lid.x < 0.5
-  pupil.scale.set(max(0.3, me.pupil.x), max(0.3, me.pupil.x), 1)
-  lids.forEach((l, i) => { l.rotation.x = (i ? 1 : -1) * (1 - me.lid.x) * 1.0 - me.gy.x * 0.2 })
-  cage.forEach((m, i) => m.rotation.set(-me.gy.x * [0.22, 0.42][i], me.gx.x * [0.25, 0.48][i], me.cage[i].x))
+  const leftX = me.gx.x * 0.72 - me.head.yaw.x, leftY = me.gy.x * 0.6 + me.head.pitch.x      // what the head has not turned yet
+  skull.eye.rotation.set(-max(-0.5, min(0.5, leftY)), max(-0.55, min(0.55, leftX)), 0)
+  skull.pupil.scale.set(max(0.3, me.pupil.x), max(0.3, me.pupil.x), 1)
+  skull.lids.forEach((l, i) => { l.rotation.x = (i ? 1 : -1) * (1 - me.lid.x) * 1.0 })
+  skull.rings.forEach((m, i) => { m.rotation.z = me.cage[i].x })
+  skull.jaw.rotation.x = me.jaw.x
+  skull.mast.rotation.x = me.head.pitch.v * 0.05 + me.shakeY.x * 2
+  const lit = max(0.12, me.awake) * (0.75 + 0.25 * me.startle + (Math.random() - 0.5) * me.heat * 0.5)
+  glow.color.setRGB(lit, lit, lit).lerp(hotColor, max(0, me.heat - 0.4) * 1.6); skull.spark.scale.setScalar(0.7 + 0.5 * lit + me.heat * 0.4)
+  drawCables()
   for (const [s, tilt] of strips) s.rotation.z = tilt + me.swing.x * (tilt > 0 ? 1 : 0.8)
   $('mood').textContent = state.play ? me.mood : 'Paused. Press Motion to bring it to life.'
   // heat spreads outwards: core first, then main gear, small gears, ring
-  for (const [k, start] of [['core', 0.35], ['cage', 0.5], ['sun', 0.4], ['planets', 0.6], ['ring', 0.8], ['pistons', 0.8]]) {
+  for (const [k, start] of [['implants', 0.6], ['sun', 0.4], ['planets', 0.6], ['ring', 0.8], ['pistons', 0.8]]) {
     materials[k].color.set(GREY[k]).lerp(hotColor, min(0.9, max(0, (heat - start) * 1.7)))
   }
   for (const k in PARTS) materials[k].emissive.set(k === focus ? 0xb03000 : 0)
