@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skull gauge</title>
+<meta name="claude:search" content="A living skull gauge for a round PC cooler screen, in aged brass, bone and royal blue. Three glass tubes show CPU, GPU and liquid temperature with sloshing, bubbling liquid. The skull looks around, blinks, dozes off and turns red when things run hot. Drag sliders to change the temperatures, poke the skull or shake the tubes. A steampunk virtual pet and hardware monitor.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Saira;src:url(../fonts/saira.woff2) format('woff2');font-weight:100 900;font-stretch:50% 125%}
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:#15309c;color:#fff4dc;font:500 16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;min-height:100vh;margin:auto;padding:24px 20px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:20px 48px;align-items:center}
+#stage{width:min(100%,calc(100vh - 96px),680px);margin:auto;text-align:center}
+#stage canvas{display:block;width:100%;aspect-ratio:1;border-radius:50%;background:#000;box-shadow:0 0 0 10px #0b1a5c,0 24px 60px #060f3a;touch-action:pan-y;cursor:pointer}
+#mood{margin:22px 0 0;font-size:19px;font-weight:600;min-height:1.5em}
+h1{margin:0 0 4px;font-size:42px;line-height:1.05;font-weight:700;font-stretch:88%}
+p{margin:0 0 18px}
+label{display:grid;grid-template-columns:5.2em minmax(0,1fr) 3.2em;gap:12px;align-items:center;min-height:44px;font-weight:600}
+output{text-align:right;font-variant-numeric:tabular-nums;font-size:19px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:#f0b84b;cursor:pointer}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:#f0b84b;color:#1c1304;cursor:pointer}
+button:hover{background:#ffd07a}
+.ticks{display:flex;flex-wrap:wrap;gap:0 28px}.tick{display:flex;gap:10px}
+.tick input{width:22px;height:22px;accent-color:#f0b84b}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+figure{display:flex;align-items:center;gap:18px;margin:12px 0 0}
+#real{width:261px;height:261px;max-width:55%;height:auto;aspect-ratio:1;border-radius:50%;background:#000}
+figcaption{flex:1;font-size:15px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);padding:20px 16px 40px}h1{font-size:34px}#stage{width:min(100%,520px)}}
+</style>
+</head>
+<body>
+<main>
+  <div id="stage"><canvas id="screen" width="640" height="640" role="img" aria-label="Skull gauge with three temperature tubes"></canvas><p id="mood" role="status" aria-live="off">Loading</p></div>
+  <section>
+    <h1>Skull gauge</h1>
+    <p>Move the mouse and it watches you. Click the skull or a tube, or type something.</p>
+    <label for="cpu">CPU <input id="cpu" type="range" min="25" max="100" value="44"><output for="cpu"></output></label>
+    <label for="gpu">GPU <input id="gpu" type="range" min="25" max="95" value="41"><output for="gpu"></output></label>
+    <label for="liquid">Liquid <input id="liquid" type="range" min="18" max="65" value="31"><output for="liquid"></output></label>
+    <label for="load">Load <input id="load" type="range" min="0" max="100" value="18"><output for="load"></output></label>
+    <div class="row"><button id="spike">Load spike</button><button id="game">Start a game</button><button id="hot">Overheat</button><button id="away">Walk away</button></div>
+    <div class="ticks"><label class="tick" for="readable"><input id="readable" type="checkbox" checked> Bigger numbers, calmer sides</label>
+    <label class="tick" for="motion"><input id="motion" type="checkbox" checked> Motion</label></div>
+    <figure><canvas id="real" width="522" height="522" aria-hidden="true"></canvas><figcaption>About the real size of the cooler screen. All temperatures here are made up.</figcaption></figure>
+  </section>
+</main>
+<script type="module">
+import { createGauge } from './gauge.js'
+const $ = id => document.getElementById(id)
+const sliders = ['cpu', 'gpu', 'liquid', 'load']
+const now = {}, goal = {}                                  // what the PC reads now, and where it is heading
+const canvas = $('screen'), real = $('real').getContext('2d')
+let gauge, scene = 0
+
+const show = id => { $(id).value = Math.round(now[id]); $(id).nextElementSibling.textContent = Math.round(now[id]) + (id === 'load' ? '%' : '°') }
+const send = () => gauge.set({ cpu: { temp: now.cpu, load: now.load / 100 }, gpu: { temp: now.gpu, load: now.load * 0.9 / 100 }, liquid: { temp: now.liquid } })
+const head = values => Object.assign(goal, values)
+const play = steps => { const mine = ++scene; let t = 0; for (const [after, values] of steps) { t += after; setTimeout(() => mine === scene && head(values), t * 1000) } }
+
+for (const id of sliders) {
+  now[id] = goal[id] = +$(id).value
+  $(id).addEventListener('input', () => { scene++; now[id] = goal[id] = +$(id).value; show(id); if (gauge) send() })
+}
+$('spike').onclick = () => play([[0, { load: 97, cpu: 72 }], [3, { load: 15, cpu: 47 }]])
+$('game').onclick = () => play([[0, { load: 82, cpu: 74, gpu: 76, liquid: 41 }]])
+$('hot').onclick = () => play([[0, { load: 100, cpu: 97, gpu: 89, liquid: 56 }]])
+$('away').onclick = () => { play([[0, { load: 1, cpu: 38, gpu: 36, liquid: 29 }]]); setTimeout(() => gauge?.sleep(), 1200) }
+$('readable').onchange = e => { if (gauge) gauge.options.readable = e.target.checked }
+$('motion').checked = !matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const point = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, (e.clientY - b.top) / b.height * 2 - 1] }
+let down = null
+addEventListener('pointermove', e => { if (gauge && e.pointerType !== 'touch' && !e.target.closest('section')) { const [x, y] = point(e); gauge.look(x, y) } })
+canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY] })
+canvas.addEventListener('pointerup', e => { if (gauge && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 12) gauge.poke(...point(e)); down = null })
+addEventListener('keydown', e => { if (gauge && !e.repeat && !e.ctrlKey && !e.metaKey && (e.key.length === 1 || e.key === 'Enter') && !e.target.closest('input,button')) { gauge.key(); if (e.key === ' ') e.preventDefault() } })
+
+// once a second, like the real cooler
+setInterval(() => {
+  if (!gauge || document.hidden) return
+  for (const id of sliders) { const d = goal[id] - now[id]; now[id] += Math.abs(d) < 1 ? d : d * (id === 'load' ? 0.9 : id === 'liquid' ? 0.2 : 0.4); show(id) }
+  send()
+}, 1000)
+
+let last = 0
+function frame (t) {
+  requestAnimationFrame(frame)
+  const dt = Math.min(0.1, (t - last) / 1000); last = t
+  if (!canvas.clientWidth) return                          // not laid out yet
+  const size = Math.min(1240, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2)))
+  gauge.options.still = !$('motion').checked
+  gauge.draw(dt, size)
+  real.drawImage(canvas, 0, 0, 522, 522)
+  if ($('mood').textContent !== gauge.mood) $('mood').textContent = gauge.mood
+}
+
+const hot = window.claude?.hot
+hot?.snapshot?.(() => ({ goal, readable: $('readable').checked }))
+async function start (saved) {
+  if (saved?.goal) { for (const id of sliders) if (Number.isFinite(saved.goal[id])) now[id] = goal[id] = saved.goal[id]; $('readable').checked = saved.readable !== false }
+  sliders.forEach(show)
+  try {
+    await document.fonts.load('600 100px Saira').catch(() => {})
+    gauge = await createGauge(canvas)
+    gauge.options.readable = $('readable').checked
+    send()
+    gauge.draw(0.05, 640)
+    requestAnimationFrame(frame)
+  } catch (error) { $('mood').textContent = `Could not start: ${error.message}` }
+}
+hot?.ready ? hot.ready(start) : start(hot?.data)
+</script>
+</body>
+</html>

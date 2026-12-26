@@ -27,6 +27,7 @@ There is nothing to build. Edit the files and reload.
 | `index.html` | The page and the settings form |
 | `reactor.js` | Reactor, the 3D scene (three.js). Still a draft. |
 | `concept/` | Reactor planning: greybox blockout and image requests |
+| `gauge/` | Skull gauge, the new design: test page, engine (`gauge.js`), picture layers, and the script that cuts them |
 | `vendor/three/` | three.js 0.180.0, MIT license |
 
 To try it on your own computer, run `python -m http.server` in this folder and open
