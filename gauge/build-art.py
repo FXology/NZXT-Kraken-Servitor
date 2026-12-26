@@ -134,5 +134,10 @@ patch = patch * (1 - wx) + np.roll(patch, pw // 2, 1) * wx
 patch = patch * (1 - wy) + np.roll(patch, ph // 2, 0) * wy
 save('bone-tile.webp', cv2.resize(patch, (256, 224), interpolation=cv2.INTER_CUBIC) * 255, quality=90)
 
+# --- the whole machine with its painted light evened out, for the 3D version
+whole = src.astype(np.float32) / 255
+glare = blur(whole @ np.array([0.3, 0.59, 0.11], np.float32), 16)
+save('machine.webp', whole * (0.30 / np.maximum(glare, 0.09))[..., None] ** 0.4 * 255, quality=86)
+
 if __name__ == '__main__':
     print({p.name: p.stat().st_size // 1024 for p in sorted(ART.iterdir())}, 'KB')

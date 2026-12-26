@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gauge, 3D test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Saira;src:url(../fonts/saira.woff2) format('woff2');font-weight:100 900;font-stretch:50% 125%}
+body{margin:0;background:#000;display:grid;place-items:center;height:100vh}canvas{width:min(100vw,100vh);aspect-ratio:1;border-radius:50%}
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="The skull gauge as a 3D model"></canvas>
+<script type="module">
+// Add ?layout=B, C or D to the address to compare the layouts, and &clay to see the bare model.
+import * as THREE from 'three'
+import { buildGauge, studio } from './gauge3d.js'
+const ask = new URLSearchParams(location.search)
+const canvas = document.getElementById('view')
+await document.fonts.load('700 100px Saira')
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+renderer.toneMapping = THREE.NeutralToneMapping
+renderer.shadowMap.enabled = true
+const gauge = await buildGauge(renderer, { layout: ask.get('layout') || 'C' })
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0x000000)
+scene.environment = studio(renderer)
+scene.environmentIntensity = 0.6
+const key = new THREE.DirectionalLight(0xfff3e2, 3.1)
+key.position.set(-3, 8, 11)
+key.castShadow = true
+key.shadow.mapSize.set(2048, 2048)
+Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 24 })
+Object.assign(key.shadow, { bias: -0.0008, normalBias: 0.05, radius: 4 })
+const cold = new THREE.DirectionalLight(0x8fb4ff, 0.8); cold.position.set(8, 2, -1)
+const warm = new THREE.DirectionalLight(0xffb878, 0.8); warm.position.set(-8, -1, 1)
+scene.add(gauge.group, key, cold, warm)
+const camera = new THREE.PerspectiveCamera(2 * Math.atan(5.54 / 40) * 180 / Math.PI, 1, 20, 60)
+window.reading = (liquid, gpu, cpu) => {
+  const show = (tube, t, low, high) => { const h = Math.min(1, Math.max(0, (t - low) / (high - low))); tube.set(Math.round(t), 0.2 + 0.7 * h, h > 0.8 ? 0xff2410 : h > 0.6 ? 0xff9a18 : 0x1f6dff) }
+  show(gauge.tubes.liquid, liquid, 20, 60); show(gauge.tubes.gpu, gpu, 25, 90); show(gauge.tubes.cpu, cpu, 25, 95)
+}
+reading(36, 40, 61)
+if (ask.has('clay')) scene.overrideMaterial = new THREE.MeshStandardMaterial({ color: 0xb4b4b4, roughness: 0.75, side: THREE.DoubleSide })
+window.view = (yaw = 0, pitch = 0, size = 0, time = 0) => {             // the camera moves, the servitor stays bolted down
+  const px = size || Math.min(1280, canvas.clientWidth * devicePixelRatio)
+  if (canvas.width !== px) renderer.setSize(px, px, false)
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch) * 40, Math.sin(pitch) * 40, Math.cos(yaw) * Math.cos(pitch) * 40)
+  camera.lookAt(0, 0, 0)
+  for (const t of Object.values(gauge.tubes)) t.fluid.uniforms.time.value = time
+  renderer.render(scene, camera)
+}
+window.triangles = () => renderer.info.render.triangles
+if (location.hash !== '#still') renderer.setAnimationLoop(t => view(Math.sin(t / 2600) * 0.35, Math.sin(t / 1900) * 0.12, 0, t / 1000))
+document.title += ' ready'
+</script>
+</body>
+</html>
