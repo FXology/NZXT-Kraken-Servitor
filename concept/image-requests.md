@@ -7,7 +7,7 @@ extension connected and ChatGPT signed in. A cloud session cannot reach the brow
 
 1. Open <https://chatgpt.com> in a new tab and start one new chat. If ChatGPT is not signed
    in, stop and ask. Never sign in for the owner.
-2. Send request 1 with `concept/blockout-front.png` attached. Check the result: same layout,
+2. Start with request 0 and stop there until the owner has picked a look. Then send request 1 with `concept/blockout-front.png` attached. Check the result: same layout,
    empty number plate, no text or logos. If it is clearly off, ask for one correction.
 3. Do requests 2 to 6 the same way. Request 2 also needs `look-idle.png` attached.
 4. Save each image as a PNG in `concept/images/` under the name given, and check that none
@@ -19,6 +19,24 @@ settings, or open other chats. If a prompt is refused or an image limit is hit, 
 say which requests are left.
 
 Common rules: no text, no letters, no numbers, no logos, no watermark.
+
+## 0. `test-hologram.png` (square, attach the owner's skull picture)
+
+Do this one first and on its own. Requests 1 and 2 still describe the older layout with a
+number plate, so wait for the owner's choice here before running them. The skull picture is
+not in this repo, ask the owner for it.
+
+> Use the skull in the attached picture as the character: same aged bone, same cables and
+> machinery, same big round lens eye. Square image, composed for a round screen, so keep
+> everything important inside a centered circle. The skull floats in the upper half, turned
+> slightly and looking down. Its big lens glows ice blue and projects a cone of light
+> downwards. In the lower half that light forms a floating hologram: the number 44° very
+> large in the middle with the small label CPU above it, a small 41 labelled GPU on the left
+> and a small 31 labelled LIQUID on the right. The hologram is glowing blue light with fine
+> scanlines, slight flicker and dust in the beam, over a thin ring of light. Behind the
+> skull, out of focus and dark: large steel and aged-gold gears with royal blue paint.
+> Grimdark gothic sci-fi, realistic materials, cinematic lighting, high contrast, readable at
+> small size. No other text.
 
 ## 1. `look-idle.png` (square, attach the blockout)
 
