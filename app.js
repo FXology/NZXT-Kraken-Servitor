@@ -151,11 +151,12 @@
       el.querySelector('i').textContent = slot.unit
     }
     // Scenes draw the numbers themselves.
-    const { gauge, reactor } = scenes
+    const { gauge, servo, reactor } = scenes
     reactor.live?.setReadout({ ...slots, notice: $('notice').hidden ? '' : $('notice').textContent })
-    if (gauge.live) {
-      Object.assign(gauge.live.options, { readable: cfg.digits !== 'original', fahrenheit: cfg.unit === 'F' })
-      gauge.live.set({
+    for (const { live } of [gauge, servo]) {
+      if (!live) continue
+      Object.assign(live.options, { readable: cfg.digits !== 'original', fahrenheit: cfg.unit === 'F' })
+      live.set({
         cpu: { temp: stats.cpuTemp, load: stats.cpuLoad / 100 },
         gpu: { temp: stats.gpuTemp, load: stats.gpuLoad / 100 },
         liquid: { temp: stats.liquid }
@@ -166,9 +167,11 @@
   // Full-screen scenes load only if they are used. If one can't start, Corona takes its place.
   const scenes = {
     gauge: { canvas: $('gauge'), start: async canvas => (await import('./gauge/gauge.js')).createGauge(canvas) },
+    servo: { canvas: $('servo'), start: async canvas => (await import('./gauge/servo3d.js')).createServo(canvas) },
     reactor: { canvas: $('scene'), start: async canvas => (await import('./reactor.js')).createReactor(canvas) }
   }
   const isScene = effect => effect in scenes
+  const isSkull = effect => effect === 'gauge' || effect === 'servo'
   async function loadScene (scene) {
     if (scene.state) return
     scene.state = 'loading'
@@ -289,11 +292,11 @@
     const tint = blend(cfg.cool, cfg.hot, now.heat)
     const effect = shownEffect()
     face.style.setProperty('--tint', css(tint))
-    if (!isLcd) paintStage(effect === 'gauge' ? blend(DEFAULTS.cool, DEFAULTS.cool, 0) : tint)
+    if (!isLcd) paintStage(isSkull(effect) ? blend(DEFAULTS.cool, DEFAULTS.cool, 0) : tint)
 
     const full = (isLcd && cam && cam.width) || face.clientWidth * devicePixelRatio
     const size = Math.round(Math.min(full, 960) * quality)
-    if (effect === 'gauge') scenes.gauge.live?.draw(dt, size)
+    if (isSkull(effect)) scenes[effect].live?.draw(dt, size)
     else if (effect === 'reactor') {
       scenes.reactor.live?.draw({ size, dt, heat: now.heat, load: now.load, cool: blend(cfg.cool, cfg.hot, 0), hot: blend(cfg.cool, cfg.hot, 1) })
     } else if (effects && effect !== 'none') {
@@ -343,7 +346,7 @@
     $('drop-text').textContent = cfg.picture ? 'Choose a different picture' : 'Choose an image, GIF or logo, or drop one here'
     const effect = shownEffect()
     $('digits-row').hidden = effect !== 'gauge'
-    $('colors').hidden = $('slots').hidden = effect === 'gauge' // its tubes and colors are fixed
+    $('colors').hidden = $('slots').hidden = isSkull(effect) // their numbers and colors are fixed
     $('picture-section').hidden = isScene(effect)
     face.classList.toggle('movable', !!cfg.picture && !isScene(effect))
   }

@@ -2,57 +2,49 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Floating servitor, 3D test</title>
+<title>Servo skull, 3D test</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-body{margin:0;background:#000;display:grid;place-items:center;height:100vh}canvas{width:min(100vw,100vh);aspect-ratio:1;border-radius:50%}
+@font-face{font-family:Saira;src:url(../fonts/saira.woff2) format('woff2');font-weight:100 900;font-stretch:50% 125%}
+body{margin:0;background:#091436;color:#fff4dc;font:600 18px/1.4 Saira,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+canvas{width:min(92vw,calc(100vh - 150px));aspect-ratio:1;border-radius:50%;background:#000}
+p{margin:0;min-height:1.4em}
+div{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{font:inherit;min-height:44px;padding:8px 18px;border:0;border-radius:8px;background:#22356f;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#f0b84b;color:#1c1304}
+button:focus-visible{outline:3px solid #fff4dc;outline-offset:2px}
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }</script>
 </head>
 <body>
-<canvas id="view" role="img" aria-label="A floating servitor skull that reads three temperature gauges on the frame around it"></canvas>
+<canvas id="view" role="img" aria-label="A servo skull in front of a rusted steel wall, projecting three temperatures as a hologram"></canvas>
+<p id="mood">Loading</p>
+<div id="pc">
+  <button type="button" data-t="33,41,46" data-l=".04,.08">Idle PC</button>
+  <button type="button" data-t="39,69,76" data-l=".9,.6">Gaming</button>
+  <button type="button" data-t="47,81,95" data-l="1,1">Overheating</button>
+</div>
 <script type="module">
-// Add ?ring=blades or ?ring=turned to the address to compare the frames.
-import * as THREE from 'three'
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { buildServo, studio } from './servo3d.js'
-const ask = new URLSearchParams(location.search)
-const canvas = document.getElementById('view')
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
-renderer.toneMapping = THREE.NeutralToneMapping
-renderer.shadowMap.enabled = true
-const servo = await buildServo(renderer, { ring: ask.get('ring') || 'tubes' })
-const scene = new THREE.Scene()
-scene.background = new THREE.Color(0x000000)
-scene.environment = studio(renderer)
-scene.environmentIntensity = 0.5
-const key = new THREE.DirectionalLight(0xfff3e2, 3)
-key.position.set(-4, 8, 10)
-key.castShadow = true
-key.shadow.mapSize.set(2048, 2048)
-Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 26 })
-Object.assign(key.shadow, { bias: -0.0008, normalBias: 0.05, radius: 4 })
-const cold = new THREE.DirectionalLight(0x8fb4ff, 1.1); cold.position.set(8, 3, -2)
-const warm = new THREE.DirectionalLight(0xffb878, 0.8); warm.position.set(-8, -1, 1)
-scene.add(servo.group, key, cold, warm)
-const camera = new THREE.PerspectiveCamera(2 * Math.atan(5.56 / 24) * 180 / Math.PI, 1, 10, 40)
-camera.position.z = 24
-const film = new EffectComposer(renderer, new THREE.WebGLRenderTarget(640, 640, { type: THREE.HalfFloatType, samples: 4 }))
-film.addPass(new RenderPass(scene, camera))
-film.addPass(new UnrealBloomPass(new THREE.Vector2(640, 640), 0.2, 0.45, 0.7))          // glow around everything that shines
-film.addPass(new OutputPass())
-window.reading = (...temps) => ['liquid', 'gpu', 'cpu'].forEach((name, i) => servo.gauges[name].set(temps[i]))
-reading(36, 40, 61)
-window.view = (time = 0, size = 0, look) => {                          // look: which gauge to read, or leave it to the servitor
-  const px = size || Math.min(1280, canvas.clientWidth * devicePixelRatio)
-  if (canvas.width !== px) { renderer.setSize(px, px, false); film.setSize(px, px) }
-  servo.frame(time, look)
-  film.render()
+// The same servo skull as on the cooler, with a pretend PC.
+import { createServo } from './servo3d.js'
+const canvas = document.getElementById('view'); const mood = document.getElementById('mood')
+const buttons = [...document.querySelectorAll('button')]
+const servo = await createServo(canvas)
+window.servo = servo
+const wobble = () => Math.random() * 2 - 1
+function send () {
+  const b = buttons.find(b => b.getAttribute('aria-pressed') === 'true')
+  const [liquid, gpu, cpu] = b.dataset.t.split(',').map(Number); const [g, c] = b.dataset.l.split(',').map(Number)
+  servo.set({ liquid: { temp: liquid }, gpu: { temp: gpu + wobble(), load: g }, cpu: { temp: cpu + 1.5 * wobble(), load: c } })
 }
-if (location.hash !== '#still') renderer.setAnimationLoop(t => view(t / 1000))
+for (const b of buttons) b.onclick = () => { for (const o of buttons) o.setAttribute('aria-pressed', o === b); send() }
+buttons[0].click()
+if (location.hash !== '#still') {
+  setInterval(send, 1000)
+  let last = 0
+  const frame = t => { requestAnimationFrame(frame); if (t - last < 30) return; const dt = last ? (t - last) / 1000 : 0; last = t; servo.draw(dt, Math.round(Math.min(1280, canvas.clientWidth * devicePixelRatio))); if (mood.textContent !== servo.mood) mood.textContent = servo.mood }
+  requestAnimationFrame(frame)
+}
 document.title += ' ready'
 </script>
 </body>

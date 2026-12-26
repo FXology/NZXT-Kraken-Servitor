@@ -34,7 +34,8 @@ There is nothing to build. Edit the files and reload.
 | `gauge/` | The skull screen: engine (`gauge.js`), picture layers, the script that cuts them, and a test page with a PC simulator |
 | `gauge/digits.js` | The numbers: a digital clock with blade-shaped segments |
 | `gauge/gauge3d.html` | A test of the whole gauge as a real 3D model, in bigger layouts (`?layout=B`, `C` or `D`). Not used on the cooler yet. |
-| `gauge/servo3d.html` | A test of a floating servitor that turns to read three gauges on the frame (`?ring=tubes`, `blades` or `turned`). Not used on the cooler yet. |
+| `gauge/servo3d.js` | The servo skull: a 3D skull that hovers in front of a rusted steel wall and projects the temperatures as a hologram. `servo3d.html` is its test page. |
+| `gauge/skull3d.js`, `gauge/parts3d.js` | The 3D skull, and the metal, rust and colours it shares with the other 3D test |
 | `gauge/skull3d.html` | The 3D skull on its own |
 | `vendor/three/` | three.js 0.180.0, MIT license |
 

@@ -130,7 +130,7 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
       set (temp) {
         const color = heatColor(name, temp)
         fluid.uniforms.level.value = min(0.96, max(0.05, fullness(name, temp))); fluid.uniforms.color.value.copy(color); glow.color.copy(color)
-        face.show(temp, color)
+        face.show(String(Math.round(temp)), color)
       },
       fluid
     }

@@ -197,10 +197,11 @@ export async function buildSkull ({ art = new URL('art/', import.meta.url).href,
   const [lx, ly] = LENS
   add(place(spin([[0.71, 0.55], [0.71, 0.98], [0.69, 1.02], [0.655, 1.04]]), lx, ly, 0), steel)
   add(place(spin([[0.655, 1.02], [0.655, 1.2], [0.63, 1.24], [0.595, 1.24], [0.58, 1.2]]), lx, ly, 0), steel)
-  add(place(spin([[0.585, 1.12], [0.585, 1.38], [0.565, 1.42], [0.525, 1.43], [0.5, 1.4], [0.49, 1.34]]), lx, ly, 0), steel)
-  add(place(spin([[0.5, 1.36], [0.455, 1.3], [0.44, 1.12], [0.43, 1.02]]), lx, ly, 0), dark)
-  add(place(new THREE.TorusGeometry(0.578, 0.013, 10, 90), lx, ly, 1.4), brass)
-  add(place(new THREE.TorusGeometry(0.445, 0.016, 10, 90), lx, ly, 1.33), brass)
+  const barrel = new THREE.Group(); group.add(barrel)              // the part that slides when it focuses
+  add(place(spin([[0.585, 1.12], [0.585, 1.38], [0.565, 1.42], [0.525, 1.43], [0.5, 1.4], [0.49, 1.34]]), lx, ly, 0), steel, barrel)
+  add(place(spin([[0.5, 1.36], [0.455, 1.3], [0.44, 1.12], [0.43, 1.02]]), lx, ly, 0), dark, barrel)
+  add(place(new THREE.TorusGeometry(0.578, 0.013, 10, 90), lx, ly, 1.4), brass, barrel)
+  add(place(new THREE.TorusGeometry(0.445, 0.016, 10, 90), lx, ly, 1.33), brass, barrel)
   for (const a of [PI / 2, 0.02, PI, -PI / 2 - 0.1]) {
     add(place(new THREE.BoxGeometry(0.12, 0.15, 0.1).translate(0.62, 0, 0).rotateZ(a), lx, ly, 1.24), steel)
     add(place(new THREE.CylinderGeometry(0.028, 0.032, 0.04, 6).rotateX(PI / 2).translate(0.62, 0, 0).rotateZ(a), lx, ly, 1.3), brass)
@@ -208,22 +209,28 @@ export async function buildSkull ({ art = new URL('art/', import.meta.url).href,
   for (let i = 0; i < 24; i++) if (i % 6) add(place(new THREE.SphereGeometry(0.017, 8, 6).translate(0.622, 0, 0).rotateZ(i / 24 * 2 * PI), lx, ly, 1.24), brass)
 
   const eyeStuff = (px, py, r, size) => new THREE.ShaderMaterial({   // the painted glow, on a disc that can look around
-    uniforms: { map: { value: picture }, power: { value: 1 }, hot: { value: 0 }, look: { value: new THREE.Vector2() } },
+    uniforms: { map: { value: picture }, power: { value: 1 }, hot: { value: 0 }, look: { value: new THREE.Vector2() }, wide: { value: 1 }, shut: { value: 0 } },
     vertexShader: `varying vec2 v; void main(){ v = position.xy / ${size.toFixed(3)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying vec2 v; uniform sampler2D map; uniform float power, hot; uniform vec2 look;
-      void main(){ float r = dot(v, v); vec2 q = v * .96 - look * .3 * (1. - r);
+    fragmentShader: `varying vec2 v; uniform sampler2D map; uniform float power, hot, wide, shut; uniform vec2 look;
+      void main(){ float r = dot(v, v); vec2 q = v * .96 * mix(wide, 1., r) - look * .3 * (1. - r);
         vec3 c = texture2D(map, vec2((${px - BOX[0]}. + q.x * ${r}.) / ${BOX[2]}., 1. - (${py - BOX[1]}. - q.y * ${r}.) / ${BOX[3]}.)).rgb;
         float L = max(c.r, max(c.g, c.b)); c = mix(c, L * mix(vec3(1., .1, .03), vec3(1., .8, .45), smoothstep(.6, 1., L)), hot);
-        gl_FragColor = vec4(c * power * 1.35 * smoothstep(1.05, .9, r), 1.);
+        c *= power * 1.35;
+        float best = -9., second = -9., id = 0.;                    // seven steel blades close over it
+        for (int i = 0; i < 7; i++) { float a = float(i) * .8976 + shut * .9; float e = dot(v, vec2(cos(a), sin(a))); if (e > best) { second = best; best = e; id = float(i); } else second = max(second, e); }
+        float e = best - (1. - shut) * 1.08;
+        vec3 steel = vec3(.1, .1, .105) * (.55 + .5 * fract(id * .37 + .2)) * (.6 + .7 * best) * mix(.3, 1., smoothstep(0., .05, best - second)) + mix(vec3(.05, .13, .18), vec3(.2, .05, .03), hot) * power * exp(-e * e / .002);
+        c = mix(c, steel, smoothstep(-.02, .02, e));
+        gl_FragColor = vec4(c * smoothstep(1.05, .9, r), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   })
   const irisStuff = eyeStuff(727, 272, 43, 0.45)
-  add(new THREE.CircleGeometry(0.45, 64), irisStuff).position.set(lx, ly, 1.1)
+  add(new THREE.CircleGeometry(0.45, 64), irisStuff, barrel).position.set(lx, ly, 1.1)
   const cap = new THREE.SphereGeometry(0.62, 48, 24, 0, 2 * PI, 0, Math.asin(0.45 / 0.62)).rotateX(PI / 2)
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.04, metalness: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6 })
-  const dome = add(cap, glass)
+  const dome = add(cap, glass, barrel)
   dome.position.set(lx, ly, 1.33 - 0.62 * cos(Math.asin(0.45 / 0.62))); dome.castShadow = false
 
   // --- the small eye deep in the other socket
@@ -237,7 +244,7 @@ export async function buildSkull ({ art = new URL('art/', import.meta.url).href,
   const lamp = new THREE.PointLight(0x2bb4ff, 0.3, 0, 2); lamp.position.set(lx + 0.05, ly + 0.1, 1.95)
   const inner = new THREE.PointLight(0x2bb4ff, 0.015, 0, 2); inner.position.set(ex, ey, 0.95)
   group.add(lamp, inner)
-  return { group, iris: irisStuff.uniforms, pupil: smallStuff.uniforms, lamp, inner }
+  return { group, barrel, iris: irisStuff.uniforms, pupil: smallStuff.uniforms, lamp, inner }
 }
 
 export function studio (renderer) {                              // soft boxes for the metal and glass to reflect

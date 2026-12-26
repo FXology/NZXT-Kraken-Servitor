@@ -35,10 +35,10 @@ export function display (tall) {
   const c = canvas.getContext('2d')
   return {
     map,
-    show (temp, color) {
+    show (text, color) {
       const paint = white => `#${color.clone().lerp(new THREE.Color(1, 1, 1), white).getHexString()}`
       c.fillStyle = '#020402'; c.fillRect(0, 0, 512, canvas.height)
-      drawDigits(c, String(Math.round(temp)), 256, canvas.height * 0.52, 440, canvas.height * 0.84, { lit: paint(0.02), core: paint(0.3), off: paint(0) + '1c', glow: 30 })
+      drawDigits(c, text, 256, canvas.height * 0.52, 440, canvas.height * 0.84, { lit: paint(0.02), core: paint(0.3), off: paint(0) + '1c', glow: 30 })
       map.needsUpdate = true
     }
   }
@@ -51,9 +51,9 @@ export async function workshop (renderer, art) {
   const shade = { value: null }                                  // how open each spot is, see measure()
 
   // Worn metal. Front faces take the painted colour, everything else a speckled metal of the same kind.
-  function metal ({ color, paint = 1, bright = 1, ribs = 0, still = true, ...rest }) {
+  function metal ({ color, paint = 1, bright = 1, ribs = 0, rust = 0, still = true, ...rest }) {
     const m = new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.55, envMapIntensity: 1.6, ...rest })
-    const own = { picture: { value: picture }, base: { value: new THREE.Color(color) }, paint: { value: paint }, bright: { value: bright }, ribs: { value: ribs }, shade }
+    const own = { picture: { value: picture }, base: { value: new THREE.Color(color) }, paint: { value: paint }, bright: { value: bright }, ribs: { value: ribs }, rust: { value: rust }, shade }
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, own)
       s.vertexShader = s.vertexShader
@@ -61,8 +61,8 @@ export async function workshop (renderer, art) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = spot; vSpace = position; vWorld = (modelMatrix * vec4(position, 1.)).xyz; vOut = normal; vRun = uv;')
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
-          varying vec2 vSpot, vRun; varying vec3 vSpace, vOut, vWorld; uniform sampler2D picture, shade; uniform vec3 base; uniform float paint, bright, ribs; ${NOISE}
-          float open;`)
+          varying vec2 vSpot, vRun; varying vec3 vSpace, vOut, vWorld; uniform sampler2D picture, shade; uniform vec3 base; uniform float paint, bright, ribs, rust; ${NOISE}
+          float open; float rusty = 0.;`)
         .replace('#include <map_fragment>', `
           float wear = noise(vSpace * 14.) * .55 + noise(vSpace * 37.) * .45;
           vec3 plain = base * mix(.55, 1.2, smoothstep(.2, .6, wear));
@@ -71,14 +71,29 @@ export async function workshop (renderer, art) {
           diffuseColor.rgb = mix(plain, seen, use) * bright;
           diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, .78);
           open = ${still ? 'texture2D(shade, vWorld.xy / 14. + .5).r' : '1.'};
-          if (ribs > 0.) diffuseColor.rgb *= mix(.35, 1.15, smoothstep(-.7, .5, sin(vRun.x * ribs)));`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (.5 - wear) * .5, .12, 1.);')
-        .replace('#include <normal_fragment_maps>', `float h = use > .5 ? dot(seen, vec3(.33)) : wear * .25;
+          if (ribs > 0.) diffuseColor.rgb *= mix(.35, 1.15, smoothstep(-.7, .5, sin(vRun.x * ribs)));
+          ${rust ? `{                                               // rust grows from the seams and rivets and runs down the steel
+            vec3 q = vWorld; float fine = noise(q * 9.) * .6 + noise(q * 23.) * .4;
+            float patchy = noise(q * .7 + 4.) * .5 + noise(q * 1.9) * .3 + noise(q * 4.7) * .2;
+            float drip = noise(vec3(q.x * 4.5, q.y * .38, 2.)) * smoothstep(.45, .7, noise(vec3(q.x * 1.3, q.y * .5, 8.)));
+            float shut = 1. - open;
+            rusty = rust * smoothstep(.56, .7, patchy * .74 + fine * .2 + drip * .2 + shut * .34);
+            vec3 oxide = mix(vec3(.035, .014, .008), vec3(.27, .085, .022), fine * fine * 1.5 * smoothstep(.3, .7, patchy + .1));
+            float bare = smoothstep(.2, .75, 1. - normalize(vOut).z) * smoothstep(.3, .55, wear);                        // chipped edges
+            float scratch = smoothstep(.93, .98, noise(vec3(q.x * 21. + q.y * 13., q.y * 1.6 - q.x * 1.1, 5.))) + smoothstep(.94, .99, noise(vec3(q.x * 2., q.y * 24. - q.x * 9., 1.)));
+            diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.33))), diffuseColor.rgb, 1.3) * mix(.75, 1.15, noise(q * 3.1 + 9.)) * mix(1., .35, shut);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .43, .44), clamp(bare * .8 + scratch * .3, 0., 1.));
+            diffuseColor.rgb = mix(diffuseColor.rgb, oxide, rusty * (1. - bare * .7));
+            diffuseColor.rgb *= smoothstep(6.4, 1.6, length(vWorld.xy - vec2(0., 1.2))) * .9 + .1;                     // the corners stay in the dark
+          }` : ''}`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (.5 - wear) * .5 + rusty * .45, .12, 1.);')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * (1. - rusty * .9);')
+        .replace('#include <normal_fragment_maps>', `float h = use > .5 ? dot(seen, vec3(.33)) : wear * (.25 + rusty * .5);
           normal = normalize(normal - vec3(dFdx(h), dFdy(h), 0.) * 1.1);`)
         .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= open * open; reflectedLight.indirectSpecular *= open * open;
           reflectedLight.directDiffuse *= mix(.12, 1., open); reflectedLight.directSpecular *= open * open;`)
     }
-    m.customProgramCacheKey = () => 'metal' + still
+    m.customProgramCacheKey = () => 'metal' + still + !!rust
     return m
   }
 
