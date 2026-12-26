@@ -11,13 +11,13 @@
   const KEY = 'kraken-screen'
   const DEFAULTS = {
     effect: 'corona', source: 'hottest',
-    cool: '#19a7ff', hot: '#ff3a12', coolAt: 40, hotAt: 85,
+    cool: '#2f86ff', hot: '#ff3a12', coolAt: 40, hotAt: 85,
     big: 'cpuTemp', left: 'gpuTemp', right: 'liquid', unit: 'C',
     place: 'background', zoom: 1, dim: 0.35, x: 0, y: 0, picture: 0,
     fps: 30
   }
   const SWATCHES = [
-    ['Ice to ember', '#19a7ff', '#ff3a12'],
+    ['Ultramarine to ember', '#2f86ff', '#ff3a12'],
     ['Violet to gold', '#6a35ff', '#ffab1a'],
     ['White to red', '#f2f4ff', '#ff1f2d'],
     ['Teal to pink', '#00c2a8', '#ff2f86']
@@ -76,7 +76,7 @@
   function placePicture () {
     const asLogo = cfg.place === 'logo'
     for (const [el, on] of [[$('picture'), !asLogo], [$('logo'), asLogo]]) {
-      const show = on && !!pictureUrl
+      const show = on && !!pictureUrl && shownEffect() !== 'reactor' // that scene fills the screen
       el.hidden = !show
       if (!show) el.removeAttribute('src')
       else if (el.src !== pictureUrl) el.src = pictureUrl
@@ -130,24 +130,48 @@
 
   const toUnit = c => cfg.unit === 'F' ? c * 9 / 5 + 32 : c
 
-  function showSlot (el, key) {
-    const metric = METRICS[key]
-    el.hidden = !metric
-    if (!metric) return
-    const [, name, kind] = metric
+  function readSlot (key) {
+    if (!METRICS[key]) return null
+    const [, name, kind] = METRICS[key]
     const v = stats[key]
-    const known = Number.isFinite(v)
-    const text = !known ? '–' : kind === 'temp' ? Math.round(toUnit(v)) : kind === 'GHz' ? (v / 1000).toFixed(1) : Math.round(v)
-    if (!el.firstChild) el.innerHTML = '<span class="name"></span><span class="value"><b></b><i></i></span>'
-    el.querySelector('.name').textContent = name
-    el.querySelector('b').textContent = text
-    el.querySelector('i').textContent = !known ? '' : kind === 'temp' ? '°' : kind
+    if (!Number.isFinite(v)) return { name, text: '–', unit: '' }
+    const text = kind === 'temp' ? Math.round(toUnit(v)) : kind === 'GHz' ? (v / 1000).toFixed(1) : Math.round(v)
+    return { name, text: String(text), unit: kind === 'temp' ? '°' : kind }
   }
 
   function showStats () {
-    showSlot($('slot-big'), cfg.big)
-    showSlot($('slot-left'), cfg.left)
-    showSlot($('slot-right'), cfg.right)
+    const slots = { big: readSlot(cfg.big), left: readSlot(cfg.left), right: readSlot(cfg.right) }
+    for (const [key, slot] of Object.entries(slots)) {
+      const el = $('slot-' + key)
+      el.hidden = !slot
+      if (!slot) continue
+      if (!el.firstChild) el.innerHTML = '<span class="name"></span><span class="value"><b></b><i></i></span>'
+      el.querySelector('.name').textContent = slot.name
+      el.querySelector('b').textContent = slot.text
+      el.querySelector('i').textContent = slot.unit
+    }
+    // The reactor draws its numbers on a plate inside the 3D scene.
+    if (reactor) reactor.setReadout({ ...slots, notice: $('notice').hidden ? '' : $('notice').textContent })
+  }
+
+  // The 3D scene loads only if it is used. If it can't start, Corona takes its place.
+  let reactor = null
+  let reactorState = 'idle'
+  async function loadReactor () {
+    if (reactorState !== 'idle') return
+    reactorState = 'loading'
+    try {
+      const [{ createReactor }] = await Promise.all([
+        import('./reactor.js'),
+        document.fonts.load('700 100px Saira').catch(() => {})
+      ])
+      reactor = createReactor($('scene'))
+      reactorState = 'ready'
+    } catch (e) {
+      console.error(e)
+      reactorState = 'failed'
+    }
+    applySettings()
   }
 
   if (isLcd) {
@@ -254,19 +278,30 @@
     now.clock = (now.clock + dt * (0.35 + 1.4 * now.load)) % CLOCK_WRAP
 
     const tint = blend(cfg.cool, cfg.hot, now.heat)
+    const effect = shownEffect()
     face.style.setProperty('--tint', css(tint))
     if (!isLcd) paintStage(tint)
 
-    if (effects && cfg.effect !== 'none') {
-      const full = (isLcd && cam && cam.width) || face.clientWidth * devicePixelRatio
-      effects.draw({ size: Math.round(Math.min(full, 960) * quality), tint, effect: cfg.effect, ...now })
+    const full = (isLcd && cam && cam.width) || face.clientWidth * devicePixelRatio
+    const size = Math.round(Math.min(full, 960) * quality)
+    if (effect === 'reactor') {
+      if (reactor) reactor.draw({ size, dt, heat: now.heat, load: now.load, cool: blend(cfg.cool, cfg.hot, 0), hot: blend(cfg.cool, cfg.hot, 1) })
+    } else if (effects && effect !== 'none') {
+      effects.draw({ size, tint, effect, ...now })
     }
   }
 
+  const shownEffect = () => cfg.effect === 'reactor' && reactorState === 'failed' ? 'corona' : cfg.effect
+
   function applySettings () {
+    const effect = shownEffect()
+    const inScene = effect === 'reactor'
+    if (inScene) loadReactor()
     refreshPicture()
     placePicture()
-    canvas.hidden = cfg.effect === 'none' || !effects
+    canvas.hidden = effect === 'none' || inScene || !effects
+    $('scene').hidden = !inScene
+    face.classList.toggle('in-scene', inScene)
     face.classList.toggle('over-picture', !!pictureUrl && cfg.place === 'background')
     face.classList.toggle('with-logo', !!pictureUrl && cfg.place === 'logo')
     showStats()
@@ -296,7 +331,8 @@
     $('picture-options').hidden = !cfg.picture
     $('dim-row').hidden = cfg.place === 'logo'
     $('drop-text').textContent = cfg.picture ? 'Choose a different picture' : 'Choose an image, GIF or logo, or drop one here'
-    face.classList.toggle('movable', !!cfg.picture)
+    $('picture-section').hidden = shownEffect() === 'reactor'
+    face.classList.toggle('movable', !!cfg.picture && shownEffect() !== 'reactor')
   }
 
   async function usePicture (file) {
@@ -365,7 +401,7 @@
     }
 
     face.addEventListener('pointerdown', e => {
-      if (!cfg.picture) return
+      if (!face.classList.contains('movable')) return
       e.preventDefault()
       face.setPointerCapture(e.pointerId)
       const from = { px: e.clientX, py: e.clientY, x: cfg.x, y: cfg.y }

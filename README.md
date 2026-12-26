@@ -25,6 +25,9 @@ There is nothing to build. Edit the files and reload.
 | `app.js` | Settings, live data from CAM, picture storage |
 | `style.css` | The look of the screen and the settings window |
 | `index.html` | The page and the settings form |
+| `reactor.js` | Reactor, the 3D scene (three.js). Still a draft. |
+| `concept/` | Reactor planning: greybox blockout and image requests |
+| `vendor/three/` | three.js 0.180.0, MIT license |
 
 To try it on your own computer, run `python -m http.server` in this folder and open
 <http://localhost:8000>. Add `?kraken=1` to the address to see the cooler's view.
@@ -32,3 +35,5 @@ To try it on your own computer, run `python -m http.server` in this folder and o
 Your picture and settings stay in CAM on your PC. Nothing is uploaded.
 
 The Saira font is included under the SIL Open Font License (`fonts/LICENSE.txt`).
+
+Unofficial fan project, not affiliated with NZXT or Games Workshop.

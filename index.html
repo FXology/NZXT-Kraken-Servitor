@@ -5,6 +5,9 @@
 <title>Kraken screen</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="style.css">
+<script type="importmap">
+  { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
 <script>
   // CAM opens this page twice: once as the settings window, and once more with
   // ?kraken=1 as the hidden page that is drawn on the cooler.
@@ -19,6 +22,7 @@
     <div class="face" id="face">
       <img id="picture" alt="" hidden>
       <canvas id="fx"></canvas>
+      <canvas id="scene" hidden></canvas>
       <div class="read">
         <img id="logo" alt="" hidden>
         <div class="big" id="slot-big"></div>
@@ -40,6 +44,7 @@
   <fieldset>
     <legend>Animation</legend>
     <div class="seg" id="effects">
+      <label><input type="radio" name="effect" value="reactor"><span>Reactor</span></label>
       <label><input type="radio" name="effect" value="corona"><span>Corona</span></label>
       <label><input type="radio" name="effect" value="coolant"><span>Coolant</span></label>
       <label><input type="radio" name="effect" value="vortex"><span>Vortex</span></label>
@@ -76,7 +81,7 @@
     </div>
   </fieldset>
 
-  <fieldset>
+  <fieldset id="picture-section">
     <legend>Picture</legend>
     <label class="drop" id="drop"><input type="file" id="file" accept="image/*"><span id="drop-text">Choose an image, GIF or logo, or drop one here</span></label>
     <p class="error" id="file-error" role="alert" hidden></p>
