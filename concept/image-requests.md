@@ -25,3 +25,11 @@ If the skull or the tubes come out smaller than in the layout, answer with:
 
 > Keep the layout of picture 2 exactly. The skull and the three tubes must fill the circle as
 > much as they do there.
+
+## Floating servitor
+
+Attach `gauge/art/source.webp` first, then `concept/floating-servitor.jpg`.
+
+```
+Picture 1 is my finished artwork. Picture 2 is a rough 3D test of a new idea. Repaint picture 2 as one finished picture in exactly the style, materials and lighting of picture 1: grimdark gothic sci-fi, aged bone, worn brass, dark iron, copper. A servitor skull with one big glowing blue lens floats freely in the middle, with a brass cog halo behind it, breathing canisters at the jaw and loose cables hanging below. It has turned towards the upper right of the picture and scans the GPU display with a thin fan of blue light from the lens. Around the round brass frame run curved glass tubes filled with glowing energetic green liquid, in three parts. Each part has a small brass display with green digital-clock numbers made of blade-shaped segments, standing upright: LIQUID 36 at the upper left, GPU 70 in yellow at the upper right, CPU 61 at the bottom. Keep the positions and sizes from picture 2. It is shown on a small round screen seen from across a room, so use big simple shapes, a bright skull and a dark, quiet background. Square image, everything inside a centered circle, pure black outside. No other text, logos or watermark.
+```
