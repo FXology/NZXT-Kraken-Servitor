@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Little servo skull, behaviour test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Saira;src:url(../fonts/saira.woff2) format('woff2');font-weight:100 900;font-stretch:50% 125%}
+body{margin:0;padding:16px;box-sizing:border-box;background:#091436;color:#fff4dc;font:600 17px/1.4 Saira,system-ui,sans-serif;min-height:100vh;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:16px 40px}
+canvas{width:min(92vw,calc(100vh - 32px),900px);aspect-ratio:1;border-radius:50%;background:#000}
+main{width:min(92vw,340px)}
+h2{font-size:17px;margin:22px 0 8px}
+#mood{font-size:26px;line-height:1.2;margin:0;min-height:2.4em}
+div{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;min-height:44px;padding:8px 14px;border:0;border-radius:8px;background:#22356f;color:inherit;cursor:pointer}
+button:hover{background:#2c4590}
+button[aria-pressed=true]{background:#f0b84b;color:#1c1304}
+button:focus-visible{outline:3px solid #fff4dc;outline-offset:2px}
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }</script>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="Three big cylinders with liquid and a small servo skull that flies around them"></canvas>
+<main>
+  <p id="mood">Loading</p>
+  <h2>The pretend PC</h2>
+  <div id="pc">
+    <button type="button" data-t="33,41,46" data-l=".04,.08">Idle</button>
+    <button type="button" data-t="39,69,76" data-l=".9,.6">Gaming</button>
+    <button type="button" data-t="47,81,95" data-l="1,1">Overheating</button>
+    <button type="button" data-t="">No readings</button>
+  </div>
+  <h2>Make it do something now</h2>
+  <div id="acts"></div>
+</main>
+<script type="module">
+import { createNpcScene } from './npc3d.js'
+const canvas = document.getElementById('view'); const mood = document.getElementById('mood'); const pc = [...document.querySelectorAll('#pc button')]
+const npc = await createNpcScene(canvas)
+window.npc = npc
+const LABEL = { scan: 'Scan a tube', rounds: 'Do its rounds', compare: 'Compare two', dip: 'Look into a tube', knock: 'Knock on the glass', hide: 'Hide and peek', greet: 'Come to you', leave: 'Leave the screen', wander: 'Float around', nap: 'Take a nap' }
+for (const name of npc.actions) { const b = document.createElement('button'); b.type = 'button'; b.textContent = LABEL[name]; b.onclick = () => npc.do(name); document.getElementById('acts').append(b) }
+const wobble = () => Math.random() * 2 - 1; let now = null
+function send () {                                                // temperatures creep, like on a real PC
+  const b = pc.find(b => b.getAttribute('aria-pressed') === 'true')
+  if (!b.dataset.t) { now = null; return npc.set(null) }
+  const goal = b.dataset.t.split(',').map(Number); const [g, c] = b.dataset.l.split(',').map(Number)
+  now = now ? now.map((t, i) => t + (goal[i] - t) * 0.35) : goal
+  npc.set({ liquid: { temp: now[0] }, gpu: { temp: now[1] + wobble(), load: g }, cpu: { temp: now[2] + 1.5 * wobble(), load: c } })
+}
+for (const b of pc) b.onclick = () => { for (const o of pc) o.setAttribute('aria-pressed', o === b); send() }
+pc[0].click()
+if (location.hash !== '#still') {
+  setInterval(send, 1000)
+  let last = 0
+  const frame = t => { requestAnimationFrame(frame); if (t - last < 30) return; const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; npc.draw(dt, Math.round(Math.min(1280, canvas.clientWidth * devicePixelRatio))); if (mood.textContent !== npc.mood) mood.textContent = npc.mood }
+  requestAnimationFrame(frame)
+}
+document.title += ' ready'
+</script>
+</body>
+</html>

@@ -45,6 +45,7 @@ There is nothing to build. Edit the files and reload.
 | `gauge/live3d.js` | The 3D gauge as it runs on the cooler: light, camera, eyes and live numbers |
 | `gauge/gauge3d.js` | The 3D model of the gauge. `gauge3d.html` is its test page, with other layouts (`?layout=B`, `C` or `D`). |
 | `gauge/servo3d.js` | The servo skull: a 3D skull that hovers in front of a rusted steel wall and projects the temperatures as a hologram. `servo3d.html` is its test page. |
+| `gauge/npc.html` | Greybox test, not on the cooler: three big cylinders and a little servo skull that lives between them. `npc.js` is how it behaves, `npc3d.js` draws it. |
 | `gauge/skull3d.js`, `gauge/parts3d.js` | The 3D skull, and the metal, rust and colours it shares with the other 3D test |
 | `gauge/skull3d.html` | The 3D skull on its own |
 | `vendor/three/` | three.js 0.180.0, MIT license |
