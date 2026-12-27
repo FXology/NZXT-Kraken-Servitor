@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Servitor in a ring of tubes, test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Saira;src:url(../fonts/saira.woff2) format('woff2');font-weight:100 900;font-stretch:50% 125%}
+body{margin:0;background:#091436;color:#fff4dc;font:600 18px/1.4 Saira,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+canvas{width:min(92vw,calc(100vh - 150px));aspect-ratio:1;border-radius:50%;background:#000}
+p{margin:0;min-height:1.4em}
+div{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{font:inherit;min-height:44px;padding:8px 18px;border:0;border-radius:8px;background:#22356f;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#f0b84b;color:#1c1304}
+button:focus-visible{outline:3px solid #fff4dc;outline-offset:2px}
+</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }</script>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="A big servitor skull in a brass ring of glass tubes with glowing liquid: CPU left, GPU right, liquid at the bottom"></canvas>
+<p id="mood">Loading</p>
+<div id="pc">
+  <button type="button" data-t="33,41,46" data-l=".04,.08">Idle PC</button>
+  <button type="button" data-t="39,69,76" data-l=".9,.6">Gaming</button>
+  <button type="button" data-t="47,81,95" data-l="1,1">Overheating</button>
+  <button type="button" data-t="">No readings</button>
+</div>
+<script type="module">
+// The ring with a pretend PC.
+import { createRing3d } from './ring3d.js'
+const canvas = document.getElementById('view')
+const buttons = [...document.querySelectorAll('button')]
+const ring = await createRing3d(canvas)
+window.ring = ring; document.getElementById('mood').remove()
+const wobble = () => Math.random() * 2 - 1
+function send () {
+  const b = buttons.find(b => b.getAttribute('aria-pressed') === 'true')
+  if (!b.dataset.t) return ring.set({})
+  const [liquid, gpu, cpu] = b.dataset.t.split(',').map(Number); const [g, c] = b.dataset.l.split(',').map(Number)
+  ring.set({ liquid: { temp: liquid }, gpu: { temp: gpu + wobble(), load: g }, cpu: { temp: cpu + 1.5 * wobble(), load: c } })
+}
+for (const b of buttons) b.onclick = () => { for (const o of buttons) o.setAttribute('aria-pressed', o === b); send() }
+buttons[0].click()
+if (location.hash !== '#still') {
+  setInterval(send, 1000)
+  let last = 0
+  const frame = t => { requestAnimationFrame(frame); if (t - last < 30) return; const dt = last ? (t - last) / 1000 : 0; last = t; ring.draw(dt, Math.round(Math.min(1280, canvas.clientWidth * devicePixelRatio))) }
+  requestAnimationFrame(frame)
+}
+document.title += ' ready'
+</script>
+</body>
+</html>

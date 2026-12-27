@@ -136,7 +136,7 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
         if (id !== shown) { shown = id; face.show(words, color) }
       },
       fluid,
-      glow
+      shine (power, time) { glow.intensity = power; fluid.uniforms.time.value = time }
     }
   })
 

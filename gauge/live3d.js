@@ -1,4 +1,5 @@
-// The 3D gauge on the cooler: the skull and its three big capsules, drawn live.
+// The 3D gauges on the cooler, drawn live: the skull with three big capsules, and (in ring3d.js)
+// the big head in a ring of tubes.
 //
 // The servitor is bolted down. Only the camera drifts a little, so you see that it is solid.
 // Its eyes look around and blink, and they turn red when something gets too hot.
@@ -15,12 +16,20 @@ const BLUE = new THREE.Color(0x35c8ff)
 const RED = new THREE.Color(0xff2a10)
 const EYE_BLUE = new THREE.Color(0x2bb4ff)
 
-export async function createGauge3d (canvas, { art } = {}) {
+/** The skull and its three big capsules. */
+export const createGauge3d = (canvas, { art } = {}) => bringAlive(canvas, {
+  build: renderer => buildGauge(renderer, { layout: 'C', art }),
+  spots: { liquid: [-0.6, -0.9], gpu: [0, -0.9], cpu: [0.6, -0.9] },
+  view: { away: 40, half: 5.54, yaw: 0.17, pitch: 0.06 }, glow: 1.5
+})
+
+/** Light, camera, eyes and live numbers for a gauge. `spots`: where its eyes turn to see each number. */
+export async function bringAlive (canvas, { build, spots, view, glow }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
   renderer.setPixelRatio(1)
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.shadowMap.enabled = true
-  const { group, skull, tubes, lamps } = await buildGauge(renderer, { layout: 'C', art })
+  const { group, skull, tubes, lamps } = await build(renderer)
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x000000)
@@ -37,10 +46,10 @@ export async function createGauge3d (canvas, { art } = {}) {
   scene.add(group, key, cold, warm)
   renderer.shadowMap.autoUpdate = false                          // nothing that casts a shadow ever moves
   renderer.shadowMap.needsUpdate = true
-  const camera = new THREE.PerspectiveCamera(2 * Math.atan(5.54 / 40) * 180 / PI, 1, 20, 60)
+  const camera = new THREE.PerspectiveCamera(2 * Math.atan(view.half / view.away) * 180 / PI, 1, view.away / 2, view.away * 1.5)
 
   const options = { fahrenheit: false }
-  const gauges = NAMES.map((name, i) => ({ name, side: i - 1, temp: null, shown: 0, load: 0 }))
+  const gauges = NAMES.map(name => ({ name, spot: spots[name], temp: null, shown: 0, load: 0 }))
   const heatOf = g => g.temp == null ? 0 : (g.shown - RANGE[g.name][2]) / (RANGE[g.name][3] - RANGE[g.name][2])
   const me = { x: 0, y: 0, toX: 0, toY: 0, shut: 1, closed: 1.2, wide: 1, toWide: 1, red: 0, angry: false, next: 2.5, known: false }
   let time = random() * 100
@@ -54,20 +63,20 @@ export async function createGauge3d (canvas, { art } = {}) {
     for (const g of gauges) if (g.temp != null) g.shown += (g.temp - g.shown) * (1 - exp(-dt * 2.2))
     const worst = gauges.reduce((a, b) => heatOf(b) > heatOf(a) ? b : a)
     const heat = heatOf(worst)
-    if (!me.angry && heat > 0.8) { me.angry = true; blink(0.3); look(worst.side * 0.6, -0.9); me.next = 2 }          // the colour changes behind closed shutters
+    if (!me.angry && heat > 0.8) { me.angry = true; blink(0.3); look(...worst.spot); me.next = 2 }          // the colour changes behind closed shutters
     if (me.angry && heat < 0.55) { me.angry = false; blink(0.5); look(0, 0); me.next = 2 }
     if (me.shut > 0.9) me.red = me.angry ? 1 : 0
 
     me.next -= dt
     if (me.next < 0) {
       if (me.angry) {                                            // keeps glancing at the capsule that is too hot
-        if (random() < 0.5) look(worst.side * 0.6, -0.9); else look(rnd(-1, 1), rnd(-0.3, 0.6))
+        if (random() < 0.5) look(...worst.spot); else look(rnd(-1, 1), rnd(-0.3, 0.6))
         if (random() < 0.3) blink(0.08)
         me.toWide = rnd(0.7, 0.9); me.next = rnd(0.5, 1.4)
       } else {
         const what = random()
         if (what < 0.3) blink(rnd(0.08, 0.16))
-        else if (what < 0.5) { const g = gauges[random() * 3 | 0]; look(g.side * 0.6, -0.8) }                        // checks a gauge
+        else if (what < 0.5) { const g = gauges[random() * 3 | 0]; look(...g.spot) }                        // checks a gauge
         else if (what < 0.7) me.toWide = rnd(0.82, 1.15)                                                              // focuses
         else look(rnd(-0.9, 0.9), rnd(-0.4, 0.5))
         if (random() < 0.25) look(0, 0)
@@ -96,11 +105,10 @@ export async function createGauge3d (canvas, { art } = {}) {
       const tube = tubes[g.name]
       const known = g.temp != null
       tube.set(known ? round(g.shown * 4) / 4 : null, known ? String(round(options.fahrenheit ? g.shown * 1.8 + 32 : g.shown)) : '--')
-      tube.fluid.uniforms.time.value = time
-      tube.glow.intensity = known ? 1.5 * (1 + (heatOf(g) > 0.8 ? 0.8 * throb : 0)) : 0.2
+      tube.shine(known ? glow * (1 + (heatOf(g) > 0.8 ? 0.8 * throb : 0)) : 0.2, time)
     }
-    const yaw = 0.17 * sin(time * 0.38); const pitch = 0.06 * sin(time * 0.27 + 1)
-    camera.position.set(sin(yaw) * Math.cos(pitch) * 40, sin(pitch) * 40, Math.cos(yaw) * Math.cos(pitch) * 40)
+    const yaw = view.yaw * sin(time * 0.38); const pitch = view.pitch * sin(time * 0.27 + 1)
+    camera.position.set(sin(yaw) * Math.cos(pitch), sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(view.away)
     camera.lookAt(0, 0, 0)
   }
 
@@ -119,7 +127,7 @@ export async function createGauge3d (canvas, { art } = {}) {
         g.load = Number.isFinite(s.load) ? clamp(s.load) : 0
       }
       const busiest = gauges.reduce((a, b) => b.load > a.load ? b : a)
-      if (me.known && busiest.load - before > 0.3) { look(busiest.side * 0.6, -0.8); me.toWide = 1.2; me.next = 1.4 }   // a sudden load catches its eye
+      if (me.known && busiest.load - before > 0.3) { look(...busiest.spot); me.toWide = 1.2; me.next = 1.4 }   // a sudden load catches its eye
       me.known = true
     },
 
