@@ -5,10 +5,10 @@
 
 import * as THREE from 'three'
 import { buildSkull } from './skull3d.js'
-import { workshop, LIQUID, heatColor, fullness, display } from './parts3d.js'
+import { workshop, LIQUID, display } from './parts3d.js'
 import { bringAlive } from './live3d.js'
 
-const { PI, min, max, sin, cos, sqrt, round } = Math
+const { PI, min, sin, cos, sqrt } = Math
 const RAD = PI / 180
 const polar = (r, a) => [r * cos(a * RAD), r * sin(a * RAD)]
 
@@ -156,10 +156,8 @@ export async function buildRing (renderer, { art = new URL('art/', import.meta.u
     const glows = [-1, 1].map(dir => light(4.2, angle + dir * 28, 1.1, 1, 6)); const own = light(3.6, angle, 1.5, 0.8, 5)
     let shown = ''
     tubes[name] = {
-      /** Temperature in °C, or null if unknown. `words` replaces the number on the display. */
-      set (temp, words = temp == null ? '--' : String(round(temp))) {
-        const color = temp == null ? new THREE.Color(0.05, 0.3, 0.05) : heatColor(name, temp)
-        uniforms.level.value = temp == null ? 0.05 : min(0.99, max(0.05, fullness(name, temp))); uniforms.color.value.copy(color)
+      show ({ level, color, words }) {
+        uniforms.level.value = level; uniforms.color.value.copy(color)
         for (const l of [...glows, own]) l.color.copy(color)
         const id = words + color.getHexString()                  // the display is only painted again when something changed
         if (id !== shown) { shown = id; face.show(words, color) }
@@ -218,12 +216,12 @@ export async function buildRing (renderer, { art = new URL('art/', import.meta.u
   for (const x of [-1.6, 1.6]) { const warm = new THREE.PointLight(0xffd9a8, 9, 6, 2); warm.position.set(x, -1.5, 2.6); group.add(warm) }                     // the metal below the skull should not drown in its shadow
   for (const x of [-2.9, 2.9]) { const cold = new THREE.PointLight(0x2f7dff, 3, 5, 2); cold.position.set(x, 1.7, 0.5); group.add(cold) }                      // cold light behind the skull, so it stands out
   measure(group)
-  return { group, skull, tubes, lamps }
+  const spots = { cpu: [-0.95, -0.5], gpu: [0.95, -0.5], liquid: [0, -1] }                                           // where to look to see each number
+  return { group, skull, tubes, lamps, spots }
 }
 
 /** The ring as it runs on the cooler. */
 export const createRing3d = (canvas, { art } = {}) => bringAlive(canvas, {
   build: renderer => buildRing(renderer, { art }),
-  spots: { cpu: [-0.95, -0.5], gpu: [0.95, -0.5], liquid: [0, -1] },    // where to look to see each number
-  view: { away: 64, half: 5.56, yaw: 0.07, pitch: 0.03 }, glow: 1
+  view: { away: 64, half: 5.56, yaw: 0.07, pitch: 0.03 }
 })

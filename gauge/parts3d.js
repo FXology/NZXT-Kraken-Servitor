@@ -28,8 +28,17 @@ export const LIQUID = `${NOISE}
     return color * (.2 + .6 * round_) * (.55 + .6 * cloud) + (color + .06) * (pow(vein, 8.) * .8 + .1) * (.9 + .1 * sin(time * 2.1)) + (color * .7 + .12) * skin;
   }`
 
-/** A small screen with digital-clock numbers. `tall` is its height for a width of 1. */
-export function display (tall) {
+/** Give a part another color. It keeps its wear, shadows and lettering. `usual` is its own color, which leaves it as it was. */
+export function dye (material, color, usual) {
+  const { dyed, tone } = material.userData.dye
+  const c = new THREE.Color(color); const u = new THREE.Color(usual)
+  dyed.value = c.equals(u) ? 0 : 1
+  tone.value.copy(c).multiplyScalar(1 / (u.r * 0.3 + u.g * 0.59 + u.b * 0.11))
+}
+
+/** The number of a gauge. `tall` is its height for a width of 1. Style: "window" is a small dark screen with
+ *  digital-clock numbers. "digital" and "plain" have no background and stand at the bottom of the glass. */
+export function display (tall, style = 'window') {
   const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = Math.round(512 * tall)
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8
   const c = canvas.getContext('2d')
@@ -37,8 +46,22 @@ export function display (tall) {
     map,
     show (text, color) {
       const paint = white => `#${color.clone().lerp(new THREE.Color(1, 1, 1), white).getHexString()}`
-      c.fillStyle = '#020402'; c.fillRect(0, 0, 512, canvas.height)
-      drawDigits(c, text, 256, canvas.height * 0.52, 440, canvas.height * 0.84, { lit: paint(0.02), core: paint(0.3), off: paint(0) + '1c', glow: 30 })
+      const H = canvas.height
+      if (style === 'window') {
+        c.fillStyle = '#020402'; c.fillRect(0, 0, 512, H)
+        drawDigits(c, text, 256, H * 0.52, 440, H * 0.84, { lit: paint(0.02), core: paint(0.3), off: paint(0) + '1c', glow: 30 })
+      } else {
+        c.clearRect(0, 0, 512, H)
+        const high = min(H * 0.72, 420)
+        if (style === 'digital') drawDigits(c, text, 256, H * 0.95 - high * 0.42, 440, high * 0.84, { lit: paint(0), core: paint(0.45), edge: '#020402', glow: 0 })
+        else {
+          let px = 480
+          do { c.font = `700 extra-condensed ${px -= 6}px Saira` } while (c.measureText(text.length < 2 ? '00' : text).width > 452 || px * 0.7 > high)
+          c.save(); c.textAlign = 'center'; c.fillStyle = paint(0); c.shadowColor = '#000'; c.shadowBlur = 34
+          for (let k = 0; k < 3; k++) c.fillText(text, 256, H * 0.95 - 8)
+          c.restore()
+        }
+      }
       map.needsUpdate = true
     }
   }
@@ -53,7 +76,8 @@ export async function workshop (renderer, art) {
   // Worn metal. Front faces take the painted colour, everything else a speckled metal of the same kind.
   function metal ({ color, paint = 1, bright = 1, ribs = 0, rust = 0, still = true, ...rest }) {
     const m = new THREE.MeshPhysicalMaterial({ roughness: 0.42, metalness: 0.55, envMapIntensity: 1.6, ...rest })
-    const own = { picture: { value: picture }, base: { value: new THREE.Color(color) }, paint: { value: paint }, bright: { value: bright }, ribs: { value: ribs }, rust: { value: rust }, shade }
+    const own = { picture: { value: picture }, base: { value: new THREE.Color(color) }, paint: { value: paint }, bright: { value: bright }, ribs: { value: ribs }, rust: { value: rust }, shade, dyed: { value: 0 }, tone: { value: new THREE.Color() } }
+    m.userData.dye = own
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, own)
       s.vertexShader = s.vertexShader
@@ -61,7 +85,7 @@ export async function workshop (renderer, art) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = spot; vSpace = position; vWorld = (modelMatrix * vec4(position, 1.)).xyz; vOut = normal; vRun = uv;')
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
-          varying vec2 vSpot, vRun; varying vec3 vSpace, vOut, vWorld; uniform sampler2D picture, shade; uniform vec3 base; uniform float paint, bright, ribs, rust; ${NOISE}
+          varying vec2 vSpot, vRun; varying vec3 vSpace, vOut, vWorld; uniform sampler2D picture, shade; uniform vec3 base; uniform float paint, bright, ribs, rust, dyed; uniform vec3 tone; ${NOISE}
           float open; float rusty = 0.;`)
         .replace('#include <map_fragment>', `
           float wear = noise(vSpace * 14.) * .55 + noise(vSpace * 37.) * .45;
@@ -70,6 +94,7 @@ export async function workshop (renderer, art) {
           float use = vSpot.x < 0. ? 0. : paint * smoothstep(.12, .5, normalize(vOut).z);
           diffuseColor.rgb = mix(plain, seen, use) * bright;
           diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, .78);
+          diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.3, .59, .11)) * tone, dyed);
           open = ${still ? 'texture2D(shade, vWorld.xy / 14. + .5).r' : '1.'};
           if (ribs > 0.) diffuseColor.rgb *= mix(.35, 1.15, smoothstep(-.7, .5, sin(vRun.x * ribs)));
           ${rust ? `{                                               // rust grows from the seams and rivets and runs down the steel
@@ -118,6 +143,7 @@ export async function workshop (renderer, art) {
     const levels = [[2, 1.5], [5, 0.9], [12, 0.45]].map(([r, w]) => [soft(z, r), w])
     const out = new Uint8Array(N * N * 4)
     for (let i = 0; i < z.length; i++) { let shut = 0; for (const [b, w] of levels) shut += max(0, b[i] - z[i]) * w; out[i * 4] = 255 / (1 + shut * 1.6); out[i * 4 + 3] = 255 }
+    shade.value?.dispose()
     shade.value = new THREE.DataTexture(out, N, N); shade.value.magFilter = shade.value.minFilter = THREE.LinearFilter; shade.value.needsUpdate = true
     target.dispose(); scene.remove(group)
   }

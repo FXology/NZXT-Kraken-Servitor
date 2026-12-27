@@ -10,6 +10,7 @@
 
   const KEY = 'kraken-screen'
   const DEFAULTS = {
+    ...LOOK,                                                     // everything about the 3D gauge, see gauge/look.js
     effect: 'gauge3d', digits: 'large', source: 'hottest',
     cool: '#2f86ff', hot: '#ff3a12', coolAt: 40, hotAt: 85,
     big: 'cpuTemp', left: 'gpuTemp', right: 'liquid', unit: 'C',
@@ -109,10 +110,30 @@
 
   function fakeStats (h) {
     return {
-      cpuTemp: 38 + 50 * h, cpuLoad: 3 + 97 * h, cpuPower: 28 + 150 * h, cpuClock: 3600 + 1900 * h,
-      gpuTemp: 34 + 42 * h, gpuLoad: 1 + 98 * h, gpuPower: 18 + 300 * h, gpuClock: 600 + 2100 * h,
-      ram: 31 + 30 * h, liquid: 28 + 12 * h
+      cpuTemp: 38 + 57 * h, cpuLoad: 3 + 97 * h, cpuPower: 28 + 150 * h, cpuClock: 3600 + 1900 * h,
+      gpuTemp: 34 + 52 * h, gpuLoad: 1 + 98 * h, gpuPower: 18 + 300 * h, gpuClock: 600 + 2100 * h,
+      ram: 31 + 30 * h, liquid: 28 + 27 * h
     }
+  }
+
+  // Made-up readings that put the 3D gauge into one of its states.
+  function fakeState (state) {
+    if (state === 'off') return {}
+    const h = STATES[state][0]
+    const fake = fakeStats(h)
+    for (const [name, key] of [['cpu', 'cpuTemp'], ['gpu', 'gpuTemp'], ['liquid', 'liquid']]) {
+      const warm = cfg[name + '.warm']; const hot = cfg[name + '.hot']
+      fake[key] = state === 'hot' ? hot + 2 : Math.min(fake[key], state === 'busy' ? (warm + hot) / 2 : warm - 10)
+    }
+    if (state === 'busy') fake.cpuLoad = Math.max(fake.cpuLoad, Math.min(100, cfg.busyAt + 5))
+    if (state === 'calm') fake.cpuLoad = fake.gpuLoad = 2
+    return fake
+  }
+  const STATES = {                                               // where the preview slider stands, and what starts the state
+    calm: [0.12, 'The PC has little to do.'],
+    busy: [0.62, ''],
+    hot: [1, 'Something reached its Hot temperature.'],
+    off: [0, 'CAM sends no readings.']
   }
 
   const METRICS = {
@@ -167,7 +188,7 @@
   // Full-screen scenes load only if they are used. If one can't start, Corona takes its place.
   const scenes = {
     gauge: { canvas: $('gauge'), start: async canvas => (await import('./gauge/gauge.js')).createGauge(canvas) },
-    gauge3d: { canvas: $('gauge3d'), start: async canvas => (await import('./gauge/live3d.js')).createGauge3d(canvas) },
+    gauge3d: { canvas: $('gauge3d'), start: async canvas => (await import('./gauge/live3d.js')).createGauge3d(canvas, { look: cfg }) },
     servo: { canvas: $('servo'), start: async canvas => (await import('./gauge/servo3d.js')).createServo(canvas) },
     reactor: { canvas: $('scene'), start: async canvas => (await import('./reactor.js')).createReactor(canvas) }
   }
@@ -311,6 +332,7 @@
     const effect = shownEffect()
     const inScene = isScene(effect)
     if (inScene) loadScene(scenes[effect])
+    scenes.gauge3d.live?.apply(cfg)
     refreshPicture()
     placePicture()
     canvas.hidden = effect === 'none' || inScene || !effects
@@ -336,11 +358,16 @@
   function fillForm () {
     for (const el of panel.elements) {
       if (!el.name || document.activeElement === el && el.type === 'color') continue
+      if (el.type === 'number') { el.value = Math.round(toUnit(cfg[el.name])); continue }
       if (el.type === 'radio') el.checked = cfg[el.name] === el.value
       else el.value = cfg[el.name]
     }
     for (const out of panel.querySelectorAll('[data-temp]')) {
       out.textContent = Math.round(toUnit(cfg[out.dataset.temp])) + '°' + cfg.unit
+    }
+    for (const out of panel.querySelectorAll('[data-shows]')) {
+      const v = cfg[out.dataset.shows]
+      out.textContent = v === 0 ? 'Off' : out.dataset.unit === '%' ? Math.round(v * 100) + '%' : v + out.dataset.unit
     }
     $('picture-options').hidden = !cfg.picture
     $('dim-row').hidden = cfg.place === 'logo'
@@ -349,6 +376,8 @@
     $('digits-row').hidden = effect !== 'gauge'
     $('colors').hidden = $('slots').hidden = isSkull(effect) // their numbers and colors are fixed
     $('picture-section').hidden = isScene(effect)
+    for (const el of panel.querySelectorAll('[data-look]')) el.hidden = effect !== 'gauge3d'
+    panel.querySelector('[data-key=numberColor]').hidden = cfg.numberFrom !== 'own'
     face.classList.toggle('movable', !!cfg.picture && !isScene(effect))
   }
 
@@ -367,7 +396,45 @@
     }
   }
 
+  // The settings of the 3D gauge are listed in gauge/look.js. This turns the lists into a form.
+  function lookForm () {
+    const make = (tag, props = {}, ...children) => { const el = Object.assign(document.createElement(tag), props); el.append(...children); return el }
+    for (const [group, fields] of Object.entries(LOOK_FORM)) {
+      const box = panel.querySelector(`[data-form=${group}]`)
+      for (const { key, label, kind, options, min, max, step, unit } of fields) {
+        const id = 'look-' + key
+        const input = kind === 'select'
+          ? make('select', { id, name: key }, ...Object.entries(options).map(([value, text]) => new Option(text, value)))
+          : make('input', kind === 'color' ? { id, name: key, type: 'color' } : { id, name: key, type: 'range', min, max, step })
+        const name = make('label', { htmlFor: id, textContent: label })
+        if (kind === 'range') { const out = make('output'); out.dataset.shows = key; out.dataset.unit = unit; name.append(' ', out) }
+        const row = make('div', { className: kind === 'color' ? 'row chip' : 'row' }, name, input)
+        row.dataset.key = key
+        box.append(row)
+      }
+    }
+    for (const [name, title] of [['liquid', 'Liquid'], ['gpu', 'GPU'], ['cpu', 'CPU']]) {
+      const cells = ['low', 'warm', 'hot', 'high'].map((what, i) => make('td', {}, make('input', { type: 'number', name: `${name}.${what}`, ariaLabel: `${title}, ${['empty', 'warm', 'hot', 'full'][i]}`, inputMode: 'numeric' })))
+      $('temps').tBodies[0].append(make('tr', {}, make('th', { scope: 'row', textContent: title }), ...cells))
+    }
+    for (const [name, theme] of Object.entries(THEMES)) {
+      const bar = make('i'); bar.style.background = `linear-gradient(90deg,${theme.liquidCool} 33%,${theme.shields} 33% 66%,${theme.brass} 66%)`
+      $('themes').append(make('button', { type: 'button', onclick: () => save(theme) }, bar, name))
+    }
+    $('reset-look').onclick = () => save({ ...LOOK })
+  }
+
+  // Empty, warm, hot and full stay in this order. The one that was typed wins.
+  function moveLimit (key, degrees) {
+    const [name, what] = key.split('.')
+    const keys = ['low', 'warm', 'hot', 'high'].map(k => `${name}.${k}`)
+    const at = keys.indexOf(`${name}.${what}`)
+    const v = Math.min(147 + at, Math.max(at, degrees))
+    return Object.fromEntries(keys.map((k, i) => [k, i < at ? Math.min(cfg[k], v - (at - i)) : i > at ? Math.max(cfg[k], v + (i - at)) : v]))
+  }
+
   function setUpForm () {
+    lookForm()
     const options = Object.entries(METRICS).map(([key, [label]]) => new Option(label, key))
     for (const select of panel.querySelectorAll('.metric')) {
       select.append(...options.map(o => o.cloneNode(true)), new Option('Nothing', 'none'))
@@ -386,18 +453,36 @@
     panel.addEventListener('submit', e => e.preventDefault())
     panel.addEventListener('input', e => {
       const { name, type, value } = e.target
-      if (!name) return
+      if (!name || type === 'number') return                     // numbers count once they are typed in full
       $('file-error').hidden = true
       const change = { [name]: type === 'range' || name === 'fps' ? +value : value }
       // Keep the hot point above the cool point, whichever one is being moved.
       if (name === 'coolAt') change.hotAt = Math.max(cfg.hotAt, change.coolAt + 5)
       if (name === 'hotAt') change.coolAt = Math.min(cfg.coolAt, change.hotAt - 5)
       save(change)
+      simulate()
+    })
+    panel.addEventListener('change', e => {
+      const { name, type, value } = e.target
+      if (type !== 'number') return
+      const typed = value === '' ? NaN : +value
+      if (!Number.isFinite(typed)) return fillForm()
+      save(moveLimit(name, cfg.unit === 'F' ? Math.round((typed - 32) / 1.8 * 10) / 10 : Math.round(typed)))
+      simulate()
     })
 
     const sim = $('sim')
-    const simulate = () => { stats = fakeStats(+sim.value); showStats() }
-    sim.addEventListener('input', simulate)
+    let state = ''                                               // the state that is previewed, or '' if the slider was moved
+    const simulate = () => { stats = state && shownEffect() === 'gauge3d' ? fakeState(state) : fakeStats(+sim.value); showStats() }
+    sim.addEventListener('input', () => { state = ''; simulate() })
+    const openState = name => {
+      for (const b of $('states').children) b.setAttribute('aria-pressed', b.value === name)
+      for (const row of panel.querySelectorAll('[data-form=states] > *')) row.hidden = row.dataset.key.split('.')[0] !== name && !(name === 'busy' && row.dataset.key === 'busyAt')
+      $('state-note').textContent = STATES[name][1]
+      $('state-note').hidden = !STATES[name][1]
+    }
+    for (const b of $('states').children) b.onclick = () => { state = b.value; sim.value = STATES[state][0]; openState(state); simulate() }
+    openState('calm')
     simulate()
 
     $('file').addEventListener('change', e => { usePicture(e.target.files[0]); e.target.value = '' })

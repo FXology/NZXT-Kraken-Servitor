@@ -82,8 +82,44 @@
     </div>
   </fieldset>
 
+  <fieldset data-look>
+    <legend>Look</legend>
+    <div class="themes" id="themes"></div>
+    <div data-form="look"></div>
+    <div class="buttons"><button type="button" id="reset-look">Reset the look</button></div>
+  </fieldset>
+
+  <fieldset data-look>
+    <legend>Liquid</legend>
+    <div data-form="liquid"></div>
+  </fieldset>
+
+  <fieldset data-look>
+    <legend>Temperatures</legend>
+    <table class="temps" id="temps">
+      <thead><tr><td></td><th scope="col">Empty</th><th scope="col">Warm</th><th scope="col">Hot</th><th scope="col">Full</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p>The colors change at Warm and Hot. Overheating starts at Hot. Empty and Full are the ends of the tube.</p>
+  </fieldset>
+
+  <fieldset data-look>
+    <legend>States</legend>
+    <div class="seg four" id="states">
+      <button type="button" value="calm">Calm</button><button type="button" value="busy">Busy</button><button type="button" value="hot">Overheating</button><button type="button" value="off">No data</button>
+    </div>
+    <p id="state-note"></p>
+    <div data-form="states"></div>
+  </fieldset>
+
+  <fieldset data-look>
+    <legend>Machine</legend>
+    <div data-form="machine"></div>
+  </fieldset>
+
   <fieldset>
     <legend>Numbers</legend>
+    <div data-look data-form="numbers"></div>
     <div id="slots">
     <div class="row"><label for="big">Center</label><select id="big" name="big" class="metric"></select></div>
     <div class="row"><label for="left">Bottom left</label><select id="left" name="left" class="metric"></select></div>
@@ -128,6 +164,7 @@
 </form>
 
 <script src="effects.js"></script>
+<script src="gauge/look.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

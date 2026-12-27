@@ -6,22 +6,25 @@
 
 import * as THREE from 'three'
 import { buildSkull, studio } from './skull3d.js'
-import { workshop, LIQUID, heatColor, fullness, display } from './parts3d.js'
+import { workshop, LIQUID, display } from './parts3d.js'
 
 const { PI, min, max, sin, cos, sqrt } = Math
 const at = (x, y, z = 0) => new THREE.Vector3((x - 622) / 100, (627 - y) / 100, z / 100)
 
 // Three ways to share the space. `glass` stretches the tubes, `skull` and `cap` are sizes.
 export const LAYOUTS = {
-  B: { skull: 1.4, top: 80, cap: 1.3, gap: 266, y: 440, glass: 4.6, mask: [235, 470] },
-  C: { skull: 1.72, top: 78, cap: 1.3, gap: 266, y: 556, glass: 3.0, mask: [262, 520] },
-  D: { skull: 1.3, top: 78, cap: 1.58, gap: 318, y: 404, glass: 2.75, mask: [240, 446] }
+  B: { skull: 1.4, top: 64, cap: 1.3, gap: 266, y: 452, glass: 4.45, mask: [235, 476] },
+  C: { skull: 1.7, top: 62, cap: 1.3, gap: 266, y: 566, glass: 2.9, mask: [262, 526] },
+  D: { skull: 1.28, top: 62, cap: 1.58, gap: 318, y: 412, glass: 2.7, mask: [240, 450] }
 }
-const TUBES = [['liquid', 368], ['gpu', 628], ['cpu', 888]]      // where the picture has them
+const PAINTED = { liquid: 368, gpu: 628, cpu: 888 }              // where the picture has them
 
-export async function buildGauge (renderer, { layout = 'C', art = new URL('art/', import.meta.url).href } = {}) {
-  const L = LAYOUTS[layout]
-  const { metal, measure } = await workshop(renderer, art)
+/** `order` is which tube goes where, `numbers` a style from display(). `old` is a gauge that this one replaces: its skull is used again. */
+export async function buildGauge (renderer, { layout = 'B', order = ['liquid', 'gpu', 'cpu'], numbers = 'plain', art = new URL('art/', import.meta.url).href, old } = {}) {
+  const L = LAYOUTS[layout] ?? LAYOUTS.B
+  const shop = old?.shop ?? await workshop(renderer, art)
+  const skull = old?.skull ?? await buildSkull({ art })
+  const { metal, measure } = shop
   const group = new THREE.Group()
 
   const brass = metal({ color: 0xb07c36, bright: 1.55, metalness: 0.4, envMapIntensity: 2 })
@@ -86,7 +89,8 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
   // --- the three tubes
   const row = y => y < 928 ? min(y, 566) - 424 : y < 950 ? y - 786 : y < 1012 ? 164 + (y - 950) * L.glass : 164 + 62 * L.glass + y - 1012
   const tubes = {}
-  TUBES.forEach(([name, cx], i) => {
+  order.forEach((name, i) => {
+    const cx = PAINTED[name]
     const nx = 628 + (i - 1) * L.gap
     const move = (x, y) => [nx + x * L.cap, L.y + row(y) * L.cap]
     const from = (x, y) => [cx + x, y]
@@ -102,41 +106,43 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
     part(new THREE.PlaneGeometry(170, 92).translate(0, 981, 6), black)
 
     const [x0, y0] = move(-78, 942); const [x1, y1] = move(78, 1020)
-    // the glass on top, a dark display with the number below, a brass bar between them
-    const split = y1 - min((x1 - x0) * 0.84, (y1 - y0) * 0.62)
+    // the number stands in the glass, or on a dark display below it with a brass bar between them
+    const apart = numbers === 'window'
+    const split = apart ? y1 - min((x1 - x0) * 0.84, (y1 - y0) * 0.62) : y1
     const w = (x1 - x0) / 100; const h = (split - y0) / 100
     const middle = at((x0 + x1) / 2, (y0 + split) / 2)
     const plain = [(x, y) => [nx + x * L.cap, split + y * L.cap], (x, y) => [cx + x, 926 + y]]
-    put(slab(box(0, 0, 84, 7, 3), 30, 5, 14), brass, ...plain, L.cap)
-    for (const x of [-68, 0, 68]) put(ball(x, 0, 48, 6, 0.8), brass, ...plain, L.cap)
+    if (apart) {
+      put(slab(box(0, 0, 84, 7, 3), 30, 5, 14), brass, ...plain, L.cap)
+      for (const x of [-68, 0, 68]) put(ball(x, 0, 48, 6, 0.8), brass, ...plain, L.cap)
+    }
     const fluid = new THREE.ShaderMaterial({
-      uniforms: { level: { value: 0.4 }, color: { value: new THREE.Color(0x22ff1a) }, time: { value: 0 } },
+      uniforms: { level: { value: 0.4 }, color: { value: new THREE.Color(0x22ff1a) }, time: { value: 0 }, glow: { value: 1 } },
       vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec2 v; uniform float level, time; uniform vec3 color; ${LIQUID}
+      fragmentShader: `varying vec2 v; uniform float level, time, glow; uniform vec3 color; ${LIQUID}
         void main(){ float x = v.x * 2. - 1.; float top = level + .008 * sin(x * 5. + time * 2.) + .02 * x * x;
           float d = top - v.y; if (d < 0.) discard;
           float round_ = sqrt(max(0., 1. - x * x)); vec3 c = liquid(color, v * vec2(1., 2.), round_, exp(-d * 55.), time);
-          gl_FragColor = vec4(c, 1.);
+          gl_FragColor = vec4(c * (.3 + .7 * glow), 1.);
           #include <colorspace_fragment>
         }`
     })
     const liquid = add(new THREE.CylinderGeometry(w / 2, w / 2, h, 40, 1, true, -PI / 2, PI).scale(1, 1, 0.3), fluid); liquid.position.copy(middle).setZ(0.08 * L.cap); liquid.castShadow = false
-    const face = display((y1 - split) / (x1 - x0))
-    const digits = add(new THREE.PlaneGeometry(w, (y1 - split) / 100), new THREE.MeshBasicMaterial({ map: face.map, toneMapped: false })); digits.position.copy(at((x0 + x1) / 2, (split + y1) / 2)).setZ(0.2 * L.cap); digits.castShadow = false
+    const roof = apart ? split : y0                              // the number has the space from here down to y1
+    const face = display((y1 - roof) / (x1 - x0), numbers)
+    const digits = add(new THREE.PlaneGeometry(w, (y1 - roof) / 100), new THREE.MeshBasicMaterial({ map: face.map, toneMapped: false, transparent: !apart })); digits.position.copy(at((x0 + x1) / 2, (roof + y1) / 2)).setZ((apart ? 0.2 : 0.42) * L.cap); digits.castShadow = false
     const pane = add(new THREE.CylinderGeometry(w / 2, w / 2, h, 40, 1, true, -PI / 2, PI).scale(1, 1, 0.34), new THREE.MeshPhysicalMaterial({ color: 0, roughness: 0.08, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 0.55 }))
     pane.position.copy(middle).setZ(0.12 * L.cap); pane.castShadow = false
     const glow = new THREE.PointLight(0x22ff1a, 1.5, 5, 2); glow.position.copy(middle).add(new THREE.Vector3(0, -h * 0.3, 1.1)); group.add(glow)
     let shown = ''
     tubes[name] = {
-      /** Temperature in °C, or null if unknown. `words` replaces the number on the display. */
-      set (temp, words = temp == null ? '--' : String(Math.round(temp))) {
-        const color = temp == null ? new THREE.Color(0.05, 0.3, 0.05) : heatColor(name, temp)
-        fluid.uniforms.level.value = temp == null ? 0.05 : min(0.96, max(0.05, fullness(name, temp))); fluid.uniforms.color.value.copy(color); glow.color.copy(color)
-        const id = words + color.getHexString()                  // the display is only painted again when something changed
-        if (id !== shown) { shown = id; face.show(words, color) }
+      /** `level` 0 to 1, `color` of the liquid, `words` on the display and the color of the `number`. */
+      show ({ level, color, words, number }) {
+        fluid.uniforms.level.value = level; fluid.uniforms.color.value.copy(color); glow.color.copy(color)
+        const id = words + number.getHexString()                 // the display is only painted again when something changed
+        if (id !== shown) { shown = id; face.show(words, number) }
       },
-      fluid,
-      shine (power, time) { glow.intensity = power; fluid.uniforms.time.value = time }
+      shine (power, time) { glow.intensity = 1.5 * power; fluid.uniforms.glow.value = min(2, power); fluid.uniforms.time.value = time }
     }
   })
 
@@ -179,13 +185,19 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
   }
 
   // --- the servitor
-  const skull = await buildSkull({ art })
   skull.group.scale.setScalar(L.skull)
   skull.group.position.copy(at(628, L.top + (250 - 72) * L.skull, 85 * L.cap - 160 * L.skull))   // teeth just in front of the middle tube
   group.add(skull.group)
 
   measure(group)
-  return { group, skull, tubes, lamps, layout: L }
+  return {
+    group, skull, tubes, lamps, shop,
+    spots: Object.fromEntries(order.map((name, i) => [name, [(i - 1) * 0.6, -0.9]])),                                // where the eyes turn to see each number
+    paints: { bone: [skull.paints.bone], brass: [brass, plainBrass, skull.paints.brass], steel: [steel, skull.paints.steel], pipes: [copper], shields: [shield], wall: [back, darkSteel] },
+    dispose () {                                                 // the skull lives on in the next gauge
+      group.traverse(o => { if (o.isLight) o.dispose(); if (!o.isMesh) return; o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose() })
+    }
+  }
 }
 
 export { studio }

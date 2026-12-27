@@ -138,7 +138,8 @@ export async function buildSkull ({ art = new URL('art/', import.meta.url).href,
   // Bone or metal: the picture projected from the front where the painter could see it, a repeating piece elsewhere.
   function aged ({ tint = 0xffffff, paint = 1, bump = 1, metal = 0, source = front, ...rest }) {
     const m = new THREE.MeshPhysicalMaterial({ ...rest })
-    const own = { front: { value: source }, relief: { value: relief }, tile: { value: tile }, tint: { value: new THREE.Color(tint) }, paint: { value: paint }, bump: { value: bump }, metal: { value: metal } }
+    const own = { front: { value: source }, relief: { value: relief }, tile: { value: tile }, tint: { value: new THREE.Color(tint) }, paint: { value: paint }, bump: { value: bump }, metal: { value: metal }, dyed: { value: 0 }, tone: { value: new THREE.Color() } }
+    m.userData.dye = own
     m.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, own)
       shader.vertexShader = shader.vertexShader
@@ -147,7 +148,7 @@ export async function buildSkull ({ art = new URL('art/', import.meta.url).href,
       shader.uniforms.toSkull = m.userData.toSkull ??= { value: new THREE.Matrix4() }
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
-          varying vec2 vInfo; varying vec3 vSpot, vOut; uniform sampler2D front, relief, tile; uniform vec3 tint; uniform float paint, bump, metal; uniform mat3 normalMatrix;
+          varying vec2 vInfo; varying vec3 vSpot, vOut; uniform sampler2D front, relief, tile; uniform vec3 tint, tone; uniform float paint, bump, metal, dyed; uniform mat3 normalMatrix;
           float painted; vec2 spot;
           vec3 around(vec3 p, vec3 n){ vec3 w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z; p *= .78;
             return texture2D(tile, p.zy).rgb * w.x + texture2D(tile, p.xz).rgb * w.y + texture2D(tile, p.xy).rgb * w.z; }`)
@@ -160,7 +161,8 @@ export async function buildSkull ({ art = new URL('art/', import.meta.url).href,
           other = mix(other, vec3(pow(dot(other, vec3(.33)) * 1.7, 2.2)), metal);
           other *= mix(.72, 1.08, smoothstep(.1, .7, texture2D(tile, vSpot.zy * .21 + vSpot.xx * .13).g * 1.1));
           diffuseColor.rgb = mix(other * tint, seenByPainter.rgb, painted);
-          diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, mix(.74, 1., metal)) * mix(.16, 1., smoothstep(.12, .62, vInfo.x));`)
+          diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), diffuseColor.rgb, mix(.74, 1., metal)) * mix(.16, 1., smoothstep(.12, .62, vInfo.x));
+          diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.3, .59, .11)) * tone, dyed);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness + (.45 - dot(diffuseColor.rgb, vec3(.33))) * .35, .08, 1.);')
         .replace('#include <normal_fragment_maps>', `vec2 r = (texture2D(relief, spot).xy - .5) * 2. * painted;
           float t0 = dot(around(vSpot, o), vec3(.33)); vec2 dt = vec2(dFdx(t0), dFdy(t0));
@@ -209,17 +211,18 @@ export async function buildSkull ({ art = new URL('art/', import.meta.url).href,
   for (let i = 0; i < 24; i++) if (i % 6) add(place(new THREE.SphereGeometry(0.017, 8, 6).translate(0.622, 0, 0).rotateZ(i / 24 * 2 * PI), lx, ly, 1.24), brass)
 
   const eyeStuff = (px, py, r, size) => new THREE.ShaderMaterial({   // the painted glow, on a disc that can look around
-    uniforms: { map: { value: picture }, power: { value: 1 }, hot: { value: 0 }, look: { value: new THREE.Vector2() }, wide: { value: 1 }, shut: { value: 0 } },
+    uniforms: { map: { value: picture }, power: { value: 1 }, hot: { value: 0 }, dye: { value: new THREE.Color(1, 0.1, 0.03) }, look: { value: new THREE.Vector2() }, wide: { value: 1 }, shut: { value: 0 } },
     vertexShader: `varying vec2 v; void main(){ v = position.xy / ${size.toFixed(3)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying vec2 v; uniform sampler2D map; uniform float power, hot, wide, shut; uniform vec2 look;
+    fragmentShader: `varying vec2 v; uniform sampler2D map; uniform float power, hot, wide, shut; uniform vec3 dye; uniform vec2 look;
       void main(){ float r = dot(v, v); vec2 q = v * .96 * mix(wide, 1., r) - look * .3 * (1. - r);
         vec3 c = texture2D(map, vec2((${px - BOX[0]}. + q.x * ${r}.) / ${BOX[2]}., 1. - (${py - BOX[1]}. - q.y * ${r}.) / ${BOX[3]}.)).rgb;
-        float L = max(c.r, max(c.g, c.b)); c = mix(c, L * mix(vec3(1., .1, .03), vec3(1., .8, .45), smoothstep(.6, 1., L)), hot);
+        float L = max(c.r, max(c.g, c.b)); vec3 core = mix(dye, mix(vec3(.85, .96, 1.), vec3(1., .92, .53), smoothstep(-.4, .4, dye.r - dye.b)), .85);
+        c = mix(c, L * mix(dye, core, smoothstep(.6, 1., L)), hot);                 // hot: how much of the painted blue is replaced by dye
         c *= power * 1.35;
         float best = -9., second = -9., id = 0.;                    // seven steel blades close over it
         for (int i = 0; i < 7; i++) { float a = float(i) * .8976 + shut * .9; float e = dot(v, vec2(cos(a), sin(a))); if (e > best) { second = best; best = e; id = float(i); } else second = max(second, e); }
         float e = best - (1. - shut) * 1.08;
-        vec3 steel = vec3(.1, .1, .105) * (.55 + .5 * fract(id * .37 + .2)) * (.6 + .7 * best) * mix(.3, 1., smoothstep(0., .05, best - second)) + mix(vec3(.05, .13, .18), vec3(.2, .05, .03), hot) * power * exp(-e * e / .002);
+        vec3 steel = vec3(.1, .1, .105) * (.55 + .5 * fract(id * .37 + .2)) * (.6 + .7 * best) * mix(.3, 1., smoothstep(0., .05, best - second)) + mix(vec3(.05, .13, .18), dye * .18 + .02, hot) * power * exp(-e * e / .002);
         c = mix(c, steel, smoothstep(-.02, .02, e));
         gl_FragColor = vec4(c * smoothstep(1.05, .9, r), 1.);
         #include <tonemapping_fragment>
@@ -244,7 +247,7 @@ export async function buildSkull ({ art = new URL('art/', import.meta.url).href,
   const lamp = new THREE.PointLight(0x2bb4ff, 0.3, 0, 2); lamp.position.set(lx + 0.05, ly + 0.1, 1.95)
   const inner = new THREE.PointLight(0x2bb4ff, 0.015, 0, 2); inner.position.set(ex, ey, 0.95)
   group.add(lamp, inner)
-  return { group, barrel, iris: irisStuff.uniforms, pupil: smallStuff.uniforms, lamp, inner }
+  return { group, barrel, paints: { bone: boneStuff, steel, brass }, iris: irisStuff.uniforms, pupil: smallStuff.uniforms, lamp, inner }
 }
 
 export function studio (renderer) {                              // soft boxes for the metal and glass to reflect
