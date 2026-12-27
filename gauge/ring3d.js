@@ -8,22 +8,45 @@ import { buildSkull } from './skull3d.js'
 import { workshop, LIQUID, heatColor, fullness, display } from './parts3d.js'
 import { bringAlive } from './live3d.js'
 
-const { PI, min, max, sin, cos, sqrt, hypot, round } = Math
+const { PI, min, max, sin, cos, sqrt, round } = Math
 const RAD = PI / 180
 const polar = (r, a) => [r * cos(a * RAD), r * sin(a * RAD)]
 
-// The middle of each gauge's arc (degrees, 0 = right, 90 = top), and where its name is painted in the picture.
-const PLACES = { cpu: [180, 888], gpu: [0, 628], liquid: [270, 368] }
-const SPAN = 41.5                                                 // half an arc
+// The middle of each gauge's arc (degrees, 0 = right, 90 = top), and the middle of its number.
+const PLACES = { cpu: [180, -3.38, 0], gpu: [0, 3.38, 0], liquid: [270, 0, -3.56] }
+const SPAN = 42                                                   // half an arc
+const NAME = 16.5                                                 // half the arc of a name plate, the tubes start behind it
 const TUBE = 4.6                                                  // how far out the tubes run
-const HEAD = { size: 1.42, y: 1.98, z: 1.25 }
+const HEAD = { size: 1.42, y: 2.08, z: 1.25 }
+
+// The letters of the names, one unit high: [width, outline, holes, extra piece]. Heavy strokes with
+// cut corners, flared ends and a thorn in the middle, like the digits on the displays.
+const LETTERS = (() => {
+  const w = 0.74; const s = 0.26; const t = 0.2; const c = 0.2; const k = 0.07; const f = 0.09; const h = 0.15              // width, upright, crossbar, corner, inner corner, flare
+  const o = 1 - t; const thorn = [[0, 0.42], [-0.07, 0.5], [0, 0.58]]; const nroht = [...thorn].reverse()
+  const inner = [[s, t + k], [s, o - k], [s + k, o], [w - s - k, o], [w - s, o - k], [w - s, t + k], [w - s - k, t], [s + k, t]]
+  const left = [[c, 0], [0, c], ...thorn, [0, 1 - c], [c, 1], [w - c, 1], [w, 1 - c]]
+  const bowl = [[w - s, 0.7], [w - s, o - k], [w - s - k, o], [s + k, o], [s, o - k], [s, t + k], [s + k, t], [w - s - k, t], [w - s, t + k]]
+  const stem = [[-f, 1], [0, 1 - h], ...nroht, [0, h], [-f, 0]]
+  return {
+    C: [w, [...left, [w + 0.04, 0.62], ...bowl, [w - s, 0.3], [w + 0.04, 0.38], [w, c], [w - c, 0]]],
+    G: [w, [...left, [w + 0.04, 0.64], ...bowl, [w - s, 0.37], [0.34, 0.37], [0.4, 0.55], [w + 0.05, 0.55], [w, 0.48], [w, c], [w - c, 0]]],
+    P: [w, [...stem, [s + f, 0], [s, h], [s, 0.33], [w - c, 0.33], [w, 0.33 + c], [w, 1 - c], [w - c, 1]], [[[s, 0.52], [s, o], [w - s - k, o], [w - s, o - k], [w - s, 0.52 + k], [w - s - k, 0.52]]]],
+    U: [w, [[-f, 1], [0, 1 - h], ...nroht, [0, c], [c, 0], [w - c, 0], [w, c], [w, 0.42], [w + 0.07, 0.5], [w, 0.58], [w, 1 - h], [w + f, 1], [w - s - 0.04, 1], [w - s, 1 - h], [w - s, t + k], [w - s - k, t], [s + k, t], [s, t + k], [s, 1 - h], [s + 0.04, 1]]],
+    L: [0.62, [...stem, [0.6, 0], [0.66, 0.4], [0.5, t], [s, t], [s, 1 - h], [s + f, 1]]],
+    I: [s, [...stem, [s + f, 0], [s, h], [s, 0.42], [s + 0.07, 0.5], [s, 0.58], [s, 1 - h], [s + f, 1]]],
+    D: [w, [...stem, [w - c, 0], [w, c], [w, 1 - c], [w - c, 1]], [[[s, t], [s, o], [w - s - k, o], [w - s, o - k], [w - s, t + k], [w - s - k, t]]]],
+    Q: [w, [...left, [w, c], [w - c, 0]], [inner], [[0.36, 0.34], [0.54, 0.34], [w + 0.1, -0.03], [w - 0.16, -0.03]]]
+  }
+})()
 
 export async function buildRing (renderer, { art = new URL('art/', import.meta.url).href } = {}) {
   const { metal, measure } = await workshop(renderer, art)
   const group = new THREE.Group()
   const brass = metal({ color: 0xa9783a, paint: 0, metalness: 0.7, roughness: 0.36, envMapIntensity: 2.1 })
   const old = metal({ color: 0x5b4327, paint: 0, metalness: 0.7, roughness: 0.42, envMapIntensity: 1.9 })
-  const label = metal({ color: 0xb07c36, bright: 1.7, metalness: 0.35, envMapIntensity: 1.6 })
+  const letter = metal({ color: 0xf0d9a6, paint: 0, bright: 1.7, metalness: 0.15, roughness: 0.45, envMapIntensity: 1.2 })
+  const dark = metal({ color: 0x15120f, paint: 0, metalness: 0.4, roughness: 0.6 })
   const iron = metal({ color: 0x3b3733, paint: 0, metalness: 0.5, roughness: 0.55 })
   const wall = metal({ color: 0x5a5f6a, paint: 0, metalness: 0.5, roughness: 0.55, rust: 0.7 })
   const steel = metal({ color: 0x918b82, paint: 0, metalness: 0.7, roughness: 0.38, envMapIntensity: 2.2 })
@@ -60,45 +83,47 @@ export async function buildRing (renderer, { art = new URL('art/', import.meta.u
   add(turned([[3.82, -0.9], [3.84, 0.04], [3.89, 0.2], [3.99, 0.22], [4.08, 0.12], [4.12, -0.5]].reverse()), old)
   add(turned([[4.0, -0.5], [5.1, -0.5]].reverse()), iron)
   add(new THREE.CircleGeometry(3.95, 96).translate(0, 0, -0.75), wall)
-  for (let i = 0; i < 36; i++) { const a = i * 10 + 5; if (![0, 180, 270].some(b => Math.abs(((a - b + 540) % 360) - 180) < 14)) bolt(5.4, a, 0.32, 0.075) }
+  for (let i = 0; i < 36; i++) { const a = i * 10 + 5; if (![0, 180, 270].some(b => Math.abs(((a - b + 540) % 360) - 180) < NAME + 2)) bolt(5.4, a, 0.32, 0.075) }
 
   // --- three gauges
   const tubes = {}
-  for (const [name, [angle, painted]] of Object.entries(PLACES)) {
-    const [ox, oy] = polar(name === 'liquid' ? 4.1 : 3.88, angle); const oz = 0.42
+  for (const [name, [angle, ox, oy]] of Object.entries(PLACES)) {
+    // the number, in a straight rectangle
     const W = 1.24; const H = 0.97
-    // plates follow the curve of the frame a little: wider outside, narrower inside
-    const place = g => {
-      const p = g.attributes.position; const middle = hypot(ox, oy)
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i); const y = p.getY(i)
-        const [ax, ay] = polar(1, angle); const out = x * ax + y * ay; const side = y * ax - x * ay                       // away from the centre, and along the frame
-        const a = side / middle; const r = middle + out; const bent = [r * cos(a) - middle, r * sin(a)]
-        const o = out + (bent[0] - out) * 0.45; const s = side + (bent[1] - side) * 0.38
-        p.setXYZ(i, ox + o * ax - s * ay, oy + o * ay + s * ax, p.getZ(i) + oz)
-      }
-      g.computeVertexNormals()
-      return g
-    }
-    const frame = rounded(W, H, 0.16); frame.holes.push(rounded(W - 0.18, H - 0.16, 0.08))
-    add(place(slab(frame, 0.34, 0.07).translate(0, 0, 0.1)), brass)
-    add(place(slab(rounded(W - 0.04, H - 0.04, 0.14), 1.2, 0.02).translate(0, 0, -1.2)), iron)
+    const place = g => g.translate(ox, oy, 0.42)
+    const rectangle = (w, h) => new THREE.Shape([[w, h], [-w, h], [-w, -h], [w, -h]].map(q => new THREE.Vector2(...q)))
+    const frame = rectangle(W, H); frame.holes.push(rectangle(W - 0.18, H - 0.16))
+    add(place(slab(frame, 0.34, 0.06).translate(0, 0, 0.1)), brass)
+    add(place(slab(rectangle(W - 0.04, H - 0.04), 1.2, 0.02).translate(0, 0, -1.2)), iron)
     for (const x of [-1, 1]) for (const y of [-1, 1]) add(place(new THREE.SphereGeometry(0.085, 16, 12).scale(1, 1, 0.7).translate(x * (W - 0.1), y * (H - 0.09), 0.52)), brass)
     const face = display((H - 0.14) / (W - 0.16))
-    add(place(new THREE.PlaneGeometry(2 * (W - 0.16), 2 * (H - 0.14), 20, 16).translate(0, 0, 0.12)), new THREE.MeshBasicMaterial({ map: face.map, toneMapped: false }), group, false)
+    add(place(new THREE.PlaneGeometry(2 * (W - 0.16), 2 * (H - 0.14)).translate(0, 0, 0.12)), new THREE.MeshBasicMaterial({ map: face.map, toneMapped: false }), group, false)
 
-    // the name plate keeps the lettering of the picture
-    const plate = slab(rounded(0.84, 0.235, 0.06), 0.2, 0.05)
-    const p = plate.attributes.position; const spot = new Float32Array(p.count * 2)
-    for (let i = 0; i < p.count; i++) { spot[i * 2] = (painted + p.getX(i) * 102) / 1254; spot[i * 2 + 1] = (533 - p.getY(i) * 102) / 1254 }
-    plate.setAttribute('spot', new THREE.BufferAttribute(spot, 2))
-    add(place(plate.translate(0.06 * cos(angle * RAD), H + 0.15, 0.34)), label)
+    // the name, in big raised letters on the edge of the circle
+    const band = (inside, outside, half, z, depth, bevel, m) => {
+      const shape = new THREE.Shape(); shape.absarc(0, 0, outside, (angle - half) * RAD, (angle + half) * RAD, false); shape.absarc(0, 0, inside, (angle + half) * RAD, (angle - half) * RAD, true)
+      add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 60 }).translate(0, 0, z), m)
+    }
+    band(4.7, 5.6, NAME, 0.1, 0.38, 0.05, brass); band(4.77, 5.46, NAME - 2.2, 0.3, 0.25, 0.01, dark)
+    for (const dir of [-1, 1]) for (const r of [4.86, 5.38]) bolt(r, angle + dir * (NAME - 1.1), 0.52, 0.06)
+    const word = name.toUpperCase(); const upright = name !== 'liquid'                                                 // letters on the sides stand one above the other, not sideways
+    const size = upright ? 0.64 : 0.56; const gap = upright ? 0.14 : 0.13; const middle = upright ? 5.06 : 5.1
+    const steps = [...word].map(l => upright ? size : LETTERS[l][0] * size); const long = steps.reduce((a, b) => a + b + gap, -gap)
+    let run = -long / 2
+    ;[...word].forEach((l, i) => {
+      const [wide, outline, holes = [], extra] = LETTERS[l]; const at = run + steps[i] / 2; run += steps[i] + gap
+      const flip = name === 'gpu' ? -1 : 1                       // which way round the circle the word is read
+      const where = angle + flip * at / middle / RAD; const turn = upright ? 0 : where + 90
+      const shape = new THREE.Shape(outline.map(q => new THREE.Vector2(...q))); for (const q of holes) shape.holes.push(new THREE.Path(q.map(v => new THREE.Vector2(...v))))
+      for (const one of [shape, extra && new THREE.Shape(extra.map(q => new THREE.Vector2(...q)))]) {
+        if (one) add(new THREE.ExtrudeGeometry(one, { depth: 0.13, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelOffset: -0.015, bevelSegments: 2 }).translate(-wide / 2, -0.5, 0).scale(size, size, 1).rotateZ(turn * RAD).translate(...polar(middle, where), 0.55), letter)
+      }
+    })
 
     // the tubes grow out of both sides of the number, along the frame
     const uniforms = { level: { value: 0.4 }, color: { value: new THREE.Color() }, time: { value: 0 } }
     for (const dir of [-1, 1]) {
-      const from = name === 'liquid' ? 17 : dir * cos(angle * RAD) > 0 ? 18 : 14                                          // the name plate needs some room above the number
-      const a = t => angle + dir * (from + (SPAN - from) * t)
+      const a = t => angle + dir * (NAME + 1.6 + (SPAN - NAME - 1.6) * t)
       add(new THREE.BoxGeometry(1.06, 0.2, 0.7).translate(TUBE, 0, 0.04).rotateZ(a(1.02) * RAD), brass)
       bolt(4.3, a(1.02), 0.41, 0.075); bolt(4.9, a(1.02), 0.41, 0.075)
       const tube = (r, m) => {                                     // a bent tube: u runs along it away from the number, v across it
@@ -167,24 +192,24 @@ export async function buildRing (renderer, { art = new URL('art/', import.meta.u
     const at = (x, y, z) => [side * x, y, z]
     box(...at(2.86, 2.72, -0.3), 0.62, 1.0, 1.05, steel, side * -22, 0.1); box(...at(2.76, 2.7, 0.72), 0.44, 0.72, 0.12, brass, side * -22, 0.08); hex(...at(2.76, 2.7, 0.92), 0.13)          // clamps at the temples
     // a piston from each number to the upper jaw
-    rod(at(2.72, 0.22, 0.42), at(1.0, 0.1, 0.62), 0.15, steel); rod(at(2.72, 0.22, 0.42), at(2.05, 0.173, 0.498), 0.24, copper); for (const k of [2.62, 2.05]) rod(at(k + 0.05, 0.22 - (2.72 - k) * 0.07, 0.42 + (2.72 - k) * 0.116), at(k - 0.06, 0.212 - (2.72 - k) * 0.07, 0.433 + (2.72 - k) * 0.116), 0.3, brass)
+    rod(at(2.2, 0.14, 0.42), at(1.0, 0.14, 0.6), 0.15, steel); rod(at(2.2, 0.14, 0.42), at(1.76, 0.14, 0.486), 0.24, copper); for (const k of [2.12, 1.76]) rod(at(k + 0.05, 0.14, 0.42 + (2.15 - k) * 0.15), at(k - 0.06, 0.14, 0.437 + (2.15 - k) * 0.15), 0.3, brass)
     box(...at(1.32, 0.12, 0.42), 0.34, 0.66, 0.42, brass, 0, 0.08); rivet(...at(1.32, 0.34, 0.9), 0.065); rivet(...at(1.32, -0.1, 0.9), 0.065)
     // breathing canister on a bracket, with a pipe into the number at the bottom
     const drum = new THREE.LatheGeometry([[0, 0.3], [0.41, 0.3], [0.42, 0.46], [0.5, 0.48], [0.53, 0.44], [0.54, 0.3], [0.51, 0.26], [0.51, 0.08], [0.54, 0.04], [0.54, -0.4], [0.4, -0.5], [0, -0.52]].reverse().map(([r, z]) => new THREE.Vector2(r, z)), 56).rotateX(PI / 2)
-    const seat = new THREE.Matrix4().compose(new THREE.Vector3(...at(1.92, -1.02, 0.55)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, side * 0.3, 0)), new THREE.Vector3(1.15, 1.15, 1.15))
+    const seat = new THREE.Matrix4().compose(new THREE.Vector3(...at(1.84, -1.66, 0.55)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.12, side * 0.3, 0)), new THREE.Vector3(1.15, 1.15, 1.15))
     add(drum.applyMatrix4(seat), steel)
     for (let i = -3; i <= 3; i++) add(new THREE.BoxGeometry(0.05, 2 * sqrt(0.16 - (i * 0.11) ** 2), 0.12).translate(i * 0.11, 0, 0.38).applyMatrix4(seat), steel)
-    box(...at(1.92, -1.02, -0.4), 1.5, 0.5, 0.5, brass, side * 38); for (const k of [-0.64, 0.64]) rivet(...at(1.92 + k * 0.79 * 1, -1.02 + k * 0.62 * 1, 0.16), 0.07)
-    pipe([at(1.92, -1.5, 0.5), at(1.92, -1.95, 0.48), at(1.72, -2.3, 0.42), at(1.2, -2.42, 0.4), at(1.04, -2.62, 0.4), at(1.04, -3.1, 0.4)], 0.13, copper)
-    rod(at(1.92, -1.56, 0.5), at(1.92, -1.74, 0.5), 0.2, brass); rod(at(1.04, -2.78, 0.4), at(1.04, -2.98, 0.4), 0.2, brass)
+    box(...at(1.84, -1.66, -0.4), 1.5, 0.5, 0.5, brass, side * 38); for (const k of [-0.64, 0.64]) rivet(...at(1.84 + k * 0.79, -1.66 + k * 0.62, 0.16), 0.07)
+    pipe([at(1.84, -2.1, 0.5), at(1.84, -2.6, 0.46), at(1.8, -2.95, 0.42), at(1.55, -3.2, 0.4), at(1.1, -3.22, 0.4)], 0.13, copper)
+    rod(at(1.84, -2.2, 0.5), at(1.84, -2.38, 0.5), 0.2, brass); rod(at(1.3, -3.22, 0.4), at(1.44, -3.22, 0.4), 0.2, brass)
     // hoses along the inside of the frame, held by clips
     for (const [r, thick, m] of [[3.62, 0.13, rubber], [3.32, 0.13, rubber], [3.06, 0.08, copper]]) pipe([...Array(9)].map((_, i) => { const [x, y] = polar(r, 200 + i * 6.4); return at(-x, y, -0.3) }), thick, m, m === rubber ? 34 : 0)
     for (const a of [207, 226, 243]) { const [x, y] = polar(3.36, a); box(-side * x, y, -0.28, 0.86, 0.2, 0.24, brass, side < 0 ? a - 180 : 360 - a); for (const r of [3.02, 3.7]) { const [u, v] = polar(r, a); rivet(-side * u, v, 0.02, 0.05) } }
     for (const [r, thick] of [[3.55, 0.12], [3.28, 0.12]]) pipe([...Array(6)].map((_, i) => { const [x, y] = polar(r, 160 - i * 5); return at(-x, y, -0.35) }), thick, rubber, 34)
   }
-  box(0, -0.71, 0.1, 2.0, 0.44, 0.95, brass, 0, 0.1)                 // the skull rests on a block, on five rigid pipes
-  for (const x of [-0.78, 0, 0.78]) hex(x, -0.73, 1.12, 0.1)
-  for (let i = -2; i <= 2; i++) rod([i * 0.3, -0.9, 0.42], [i * 0.3, -2.95, 0.42], i % 2 ? 0.1 : 0.125, i % 2 ? copper : steel)
+  box(0, -0.66, 0.1, 2.0, 0.48, 0.95, brass, 0, 0.1)                 // the skull rests on a block, on five rigid pipes
+  for (const x of [-0.78, 0, 0.78]) hex(x, -0.69, 1.12, 0.1)
+  for (let i = -2; i <= 2; i++) rod([i * 0.3, -0.9, 0.42], [i * 0.3, -2.62, 0.42], i % 2 ? 0.1 : 0.125, i % 2 ? copper : steel)
   for (const y of [-1.38, -2.1]) { box(0, y, 0.3, 1.66, 0.2, 0.32, brass); for (const x of [-0.72, 0.72]) rivet(x, y, 0.68, 0.06) }
 
   const skull = await buildSkull({ art })
