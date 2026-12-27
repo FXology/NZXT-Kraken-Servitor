@@ -10,7 +10,7 @@
 
   const KEY = 'kraken-screen'
   const DEFAULTS = {
-    effect: 'gauge', digits: 'large', source: 'hottest',
+    effect: 'gauge3d', digits: 'large', source: 'hottest',
     cool: '#2f86ff', hot: '#ff3a12', coolAt: 40, hotAt: 85,
     big: 'cpuTemp', left: 'gpuTemp', right: 'liquid', unit: 'C',
     place: 'background', zoom: 1, dim: 0.35, x: 0, y: 0, picture: 0,
@@ -151,9 +151,9 @@
       el.querySelector('i').textContent = slot.unit
     }
     // Scenes draw the numbers themselves.
-    const { gauge, servo, reactor } = scenes
+    const { gauge, gauge3d, servo, reactor } = scenes
     reactor.live?.setReadout({ ...slots, notice: $('notice').hidden ? '' : $('notice').textContent })
-    for (const { live } of [gauge, servo]) {
+    for (const { live } of [gauge, gauge3d, servo]) {
       if (!live) continue
       Object.assign(live.options, { readable: cfg.digits !== 'original', fahrenheit: cfg.unit === 'F' })
       live.set({
@@ -167,11 +167,12 @@
   // Full-screen scenes load only if they are used. If one can't start, Corona takes its place.
   const scenes = {
     gauge: { canvas: $('gauge'), start: async canvas => (await import('./gauge/gauge.js')).createGauge(canvas) },
+    gauge3d: { canvas: $('gauge3d'), start: async canvas => (await import('./gauge/live3d.js')).createGauge3d(canvas) },
     servo: { canvas: $('servo'), start: async canvas => (await import('./gauge/servo3d.js')).createServo(canvas) },
     reactor: { canvas: $('scene'), start: async canvas => (await import('./reactor.js')).createReactor(canvas) }
   }
   const isScene = effect => effect in scenes
-  const isSkull = effect => effect === 'gauge' || effect === 'servo'
+  const isSkull = effect => ['gauge', 'gauge3d', 'servo'].includes(effect)
   async function loadScene (scene) {
     if (scene.state) return
     scene.state = 'loading'

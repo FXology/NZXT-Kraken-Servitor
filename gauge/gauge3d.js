@@ -126,13 +126,17 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
     const pane = add(new THREE.CylinderGeometry(w / 2, w / 2, h, 40, 1, true, -PI / 2, PI).scale(1, 1, 0.34), new THREE.MeshPhysicalMaterial({ color: 0, roughness: 0.08, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, envMapIntensity: 0.55 }))
     pane.position.copy(middle).setZ(0.12 * L.cap); pane.castShadow = false
     const glow = new THREE.PointLight(0x22ff1a, 1.5, 5, 2); glow.position.copy(middle).add(new THREE.Vector3(0, -h * 0.3, 1.1)); group.add(glow)
+    let shown = ''
     tubes[name] = {
-      set (temp) {
-        const color = heatColor(name, temp)
-        fluid.uniforms.level.value = min(0.96, max(0.05, fullness(name, temp))); fluid.uniforms.color.value.copy(color); glow.color.copy(color)
-        face.show(String(Math.round(temp)), color)
+      /** Temperature in °C, or null if unknown. `words` replaces the number on the display. */
+      set (temp, words = temp == null ? '--' : String(Math.round(temp))) {
+        const color = temp == null ? new THREE.Color(0.05, 0.3, 0.05) : heatColor(name, temp)
+        fluid.uniforms.level.value = temp == null ? 0.05 : min(0.96, max(0.05, fullness(name, temp))); fluid.uniforms.color.value.copy(color); glow.color.copy(color)
+        const id = words + color.getHexString()                  // the display is only painted again when something changed
+        if (id !== shown) { shown = id; face.show(words, color) }
       },
-      fluid
+      fluid,
+      glow
     }
   })
 
@@ -164,7 +168,7 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
     const s = new THREE.Shape(); edge.forEach(([a, b], i) => i ? s.lineTo(x(a), b) : s.moveTo(x(a), b))
     const face = slab(s, 16, 9, -45)
     put(face, shield, (a, b) => [a, b], (a, b) => [a, b])
-    for (const a of [262, 288, 314]) { const g = new THREE.CapsuleGeometry(5.5, 58, 6, 12).rotateZ(m ? 0.24 : -0.24).scale(1, -1, 0.5).translate(x(a), 284, -18); put(g, lamps).castShadow = false }
+    for (const a of [262, 288, 314]) { const g = new THREE.CapsuleGeometry(6.5, 58, 6, 12).rotateZ(m ? -0.24 : 0.24).scale(1, 1, 0.5).translate(x(a), 284, -18); put(g, lamps).castShadow = false }
     for (const [a, b, r] of [[280, 188, 13], [355, 239, 11], [212, 326, 11], [233, 355, 16]]) put(ball(x(a), b, -14, r), brass)
     hose([[250, 205], [150, 310], [92, 440], [60, 570], [52, 700], [75, 820], [110, 920]], 19, rubber, m)
     for (const o of [-29, -10, 10, 29]) hose([[300, 392 + o * 0.4, -80], [215 + o * 0.8, 415 + o * 0.6, -70], [184 + o, 500, -62], [180 + o, 580, -58], [142 + o, 710, -55], [165 + o, 800, -58], [182 + o, 884, -60], [215 + o, 1010, -75]], 10.5, rubber, m)
@@ -181,7 +185,7 @@ export async function buildGauge (renderer, { layout = 'C', art = new URL('art/'
   group.add(skull.group)
 
   measure(group)
-  return { group, skull, tubes, layout: L }
+  return { group, skull, tubes, lamps, layout: L }
 }
 
 export { studio }

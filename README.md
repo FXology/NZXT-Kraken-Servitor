@@ -1,13 +1,19 @@
 # Kraken screen
 
 A custom web integration for the NZXT Kraken Elite LCD. A servitor skull watches over
-three glass tubes that fill with your CPU, GPU and liquid temperature. When things run
-hot, the liquid boils red, the pipes glow and the skull vents steam. When the PC is idle,
-it falls asleep.
+three glass capsules that fill with your liquid, GPU and CPU temperature. The liquid glows
+green, turns yellow when warm and red when hot. When something overheats, the eyes turn
+red too.
+
+The standard animation is the **3D gauge**, a real 3D model. Its eyes look around and blink,
+and the view drifts a little.
+
+There is also the **Skull gauge**, made from one picture. When things run hot, its pipes
+glow and the skull vents steam. When the PC is idle, it falls asleep.
 
 ![The skull gauge: idle, gaming and overheating](preview.png)
 
-There is also a **Servo skull**: it hovers in front of a rusted steel wall, projects the
+And there is the **Servo skull**: it hovers in front of a rusted steel wall, projects the
 temperatures as a hologram, and panics when something overheats. Pick it in the settings.
 
 Simpler animations (Corona, Coolant and Vortex) are in the settings too, with your own
@@ -36,7 +42,8 @@ There is nothing to build. Edit the files and reload.
 | `concept/` | Planning: bigger layouts with image requests, and the old reactor blockout |
 | `gauge/` | The skull screen: engine (`gauge.js`), picture layers, the script that cuts them, and a test page with a PC simulator |
 | `gauge/digits.js` | The numbers: a digital clock with blade-shaped segments |
-| `gauge/gauge3d.html` | A test of the whole gauge as a real 3D model, in bigger layouts (`?layout=B`, `C` or `D`). Not used on the cooler yet. |
+| `gauge/live3d.js` | The 3D gauge as it runs on the cooler: light, camera, eyes and live numbers |
+| `gauge/gauge3d.js` | The 3D model of the gauge. `gauge3d.html` is its test page, with other layouts (`?layout=B`, `C` or `D`). |
 | `gauge/servo3d.js` | The servo skull: a 3D skull that hovers in front of a rusted steel wall and projects the temperatures as a hologram. `servo3d.html` is its test page. |
 | `gauge/skull3d.js`, `gauge/parts3d.js` | The 3D skull, and the metal, rust and colours it shares with the other 3D test |
 | `gauge/skull3d.html` | The 3D skull on its own |
