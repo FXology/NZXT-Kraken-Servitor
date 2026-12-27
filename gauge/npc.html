@@ -11,6 +11,7 @@ canvas{width:min(92vw,calc(100vh - 32px),900px);aspect-ratio:1;border-radius:50%
 main{width:min(92vw,340px)}
 h2{font-size:17px;margin:22px 0 8px}
 #mood{font-size:26px;line-height:1.2;margin:0;min-height:2.4em}
+[hidden]{display:none!important}
 div{display:flex;gap:8px;flex-wrap:wrap}
 button{font:inherit;min-height:44px;padding:8px 14px;border:0;border-radius:8px;background:#22356f;color:inherit;cursor:pointer}
 button:hover{background:#2c4590}
@@ -20,7 +21,7 @@ button:focus-visible{outline:3px solid #fff4dc;outline-offset:2px}
 <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js", "three/addons/": "../vendor/three/addons/" } }</script>
 </head>
 <body>
-<canvas id="view" role="img" aria-label="Three big cylinders with liquid and a small servo skull that flies around them"></canvas>
+<canvas id="view" role="img" aria-label="Temperature gauges with glowing liquid and a small servo skull that flies around them"></canvas>
 <main>
   <p id="mood">Loading</p>
   <h2>The pretend PC</h2>
@@ -32,13 +33,23 @@ button:focus-visible{outline:3px solid #fff4dc;outline-offset:2px}
   </div>
   <h2>Make it do something now</h2>
   <div id="acts"></div>
+  <h2 id="how">The tubes fill</h2>
+  <div id="fill">
+    <button type="button" data-fill="middle" aria-pressed="true">From the number</button>
+    <button type="button" data-fill="end" aria-pressed="false">From one end</button>
+  </div>
+  <h2>Setup</h2>
+  <div id="place">
+    <button type="button" data-place="ring">Ring</button>
+    <button type="button" data-place="cylinders">Cylinders</button>
+  </div>
 </main>
 <script type="module">
 import { createNpcScene } from './npc3d.js'
 const canvas = document.getElementById('view'); const mood = document.getElementById('mood'); const pc = [...document.querySelectorAll('#pc button')]
-const npc = await createNpcScene(canvas)
+const npc = await createNpcScene(canvas, new URLSearchParams(location.search).get('place') || 'ring')
 window.npc = npc
-const LABEL = { scan: 'Scan a tube', rounds: 'Do its rounds', compare: 'Compare two', dip: 'Look into a tube', knock: 'Knock on the glass', hide: 'Hide and peek', greet: 'Come to you', leave: 'Leave the screen', wander: 'Float around', nap: 'Take a nap' }
+const LABEL = { scan: 'Scan a tube', rounds: 'Do its rounds', compare: 'Compare two', dip: 'Look into a tube', knock: npc.name === 'ring' ? 'Knock on a number' : 'Knock on the glass', hide: 'Hide and peek', greet: 'Come to you', leave: 'Leave the screen', wander: 'Float around', nap: 'Take a nap' }
 for (const name of npc.actions) { const b = document.createElement('button'); b.type = 'button'; b.textContent = LABEL[name]; b.onclick = () => npc.do(name); document.getElementById('acts').append(b) }
 const wobble = () => Math.random() * 2 - 1; let now = null
 function send () {                                                // temperatures creep, like on a real PC
@@ -49,6 +60,9 @@ function send () {                                                // temperature
   npc.set({ liquid: { temp: now[0] }, gpu: { temp: now[1] + wobble(), load: g }, cpu: { temp: now[2] + 1.5 * wobble(), load: c } })
 }
 for (const b of pc) b.onclick = () => { for (const o of pc) o.setAttribute('aria-pressed', o === b); send() }
+const fills = [...document.querySelectorAll('#fill button')]; for (const b of fills) b.onclick = () => { npc.options.fill = b.dataset.fill; for (const o of fills) o.setAttribute('aria-pressed', o === b) }
+document.getElementById('how').hidden = document.getElementById('fill').hidden = npc.name !== 'ring'
+for (const b of document.querySelectorAll('#place button')) { b.setAttribute('aria-pressed', b.dataset.place === npc.name); b.onclick = () => { location.search = `?place=${b.dataset.place}` } }
 pc[0].click()
 if (location.hash !== '#still') {
   setInterval(send, 1000)
