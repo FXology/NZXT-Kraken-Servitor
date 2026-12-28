@@ -1,9 +1,17 @@
 # Kraken screen
 
-A custom web integration for the NZXT Kraken Elite LCD. A servitor skull watches over
-three glass capsules that fill with your liquid, GPU and CPU temperature. The liquid glows
-green, turns yellow when warm and red when hot. When something overheats, the eyes turn
-red too.
+A custom web integration for the NZXT Kraken Elite LCD. There are two versions:
+
+| Version | Address for NZXT CAM | What it needs |
+| --- | --- | --- |
+| **Web gauges** (this repository) | <https://fxology.github.io/NZXT-Kraken-Servitor/> | Only NZXT CAM |
+| **Desktop servitor** (newer, a test version) | `http://localhost:47800/` | The Servitor app for Windows, running on the same PC. The app is not in this repository. |
+
+## Web gauges
+
+A servitor skull watches over three glass capsules that fill with your liquid, GPU and CPU
+temperature. The liquid glows green, turns yellow when warm and red when hot. When something
+overheats, the eyes turn red too.
 
 The standard animation is the **3D gauge**, a real 3D model. Its eyes look around and blink,
 and the view drifts a little. In the settings you can change:
@@ -25,18 +33,43 @@ temperatures as a hologram, and panics when something overheats. Pick it in the 
 Simpler animations (Corona, Coolant and Vortex) are in the settings too, with your own
 picture, GIF or logo behind the numbers if you want one.
 
+## Desktop servitor
+
+A servo skull that flies over your screens, scans windows and visits the cooler to check the
+temperatures. When something gets too hot, he turns red and hurries to the cooler.
+
+- **On the cooler:** three displays in a row for CPU, liquid and GPU. The liquid runs up through
+  a glass pipe in the middle: teal is fine, yellow is warm, red is too hot.
+- **Settings:** the skull on the cooler follows the settings of the desktop app: eyes, shutters,
+  flames, wires, size, speed, sway, light, shadow, motion blur and pictures per second. He grows
+  to 145 % at most there, so he never covers the numbers.
+- **Temperatures** come from the cooler page, so the app only notices real heat while NZXT CAM
+  shows that page.
+
 ## Put it on the cooler
 
 1. In NZXT CAM, open **Lighting** and select the Kraken.
 2. Set **Mode** to **Web Integration**, then choose **Edit** on the custom mode.
-3. Paste <https://fxology.github.io/NZXT-Kraken-Servitor/> and click the arrow.
-4. Change the settings in the window CAM opens. The cooler updates as you go.
+3. Paste the address of the version you want (see the table at the top) and click the arrow.
+   For the desktop servitor, start the app first.
+4. Web gauges: change the settings in the window CAM opens. Desktop servitor: change them in the
+   app, with a double-click on the skull next to the clock. The cooler updates as you go.
 
-Live stats need CAM 4.50.0 or newer.
+Live stats need CAM 4.50.0 or newer. After an update of the desktop app, restart CAM so the
+cooler loads the new page.
+
+### Looks choppy?
+
+In the desktop app, open *Cooler and alarm* in the settings. It shows how many pictures a second
+the page really draws inside CAM, and its longest pause. Look while he is on the cooler: when he
+is away, about 30 is normal.
+
+- **High number, short pause:** the page is fine. The rest happens between CAM and the cooler.
+- **Low number or long pauses:** the page itself is too slow. Try *Fog* and *Glass* at 0.
 
 ## Change it
 
-There is nothing to build. Edit the files and reload.
+There is nothing to build. Edit the files and reload. This covers the web gauges only.
 
 | File | What it does |
 | --- | --- |
